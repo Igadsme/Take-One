@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountStatus { ACTIVE SUSPENDED DEACTIVATED DELETED }
+enum FriendshipStatus { PENDING ACCEPTED DECLINED BLOCKED }
+enum DuoStatus { PENDING ACTIVE DISSOLVED }
+enum MatchProposalStatus { PENDING VOTING MATCHED DECLINED EXPIRED CANCELLED INVALIDATED }
+enum MatchVoteChoice { INTERESTED NOT_INTERESTED NOT_NOW }
+
+model User {
+  id              String @id @default(uuid()) @db.Uuid
+  email           String @unique
+  username        String @unique
+  displayName     String
+  dateOfBirth     DateTime
+  passwordHash    String
+  status          AccountStatus @default(ACTIVE)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  profile         UserProfile?
+  sessions        Session[]
+  duoMembers      DuoMember[]
+  sentFriendships Friendship[] @relation("friendshipSender")
+  receivedFriendships Friendship[] @relation("friendshipReceiver")
+  votes           MatchVote[]
+}
+
+model UserProfile {
+  id          String @id @default(uuid()) @db.Uuid
+  userId      String @unique @db.Uuid
+  bio         String?
+  interests   String[]
+  timezone    String @default("UTC")
+  radiusKm    Int @default(25)
+  isIncognito Boolean @default(false)
+  visibility  String @default("friends_and_discovery")
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Session {
+  id               String @id @default(uuid()) @db.Uuid
+  userId           String @db.Uuid
+  refreshTokenHash  String
+  deviceName       String?
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime @default(now())
+  user             User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, revokedAt])
+}
+
+model Friendship {
+  id         String @id @default(uuid()) @db.Uuid
+  senderId   String @db.Uuid
+  receiverId String @db.Uuid
+  status     FriendshipStatus @default(PENDING)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  sender     User @relation("friendshipSender", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User @relation("friendshipReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  @@unique([senderId, receiverId])
+  @@index([receiverId, status])
+}
+
+model Duo {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  status      DuoStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  members     DuoMember[]
+  proposalsA  MatchProposal[] @relation("proposalDuoA")
+  proposalsB  MatchProposal[] @relation("proposalDuoB")
+}
+
+model DuoMember {
+  duoId      String @db.Uuid
+  userId     String @db.Uuid
+  acceptedAt DateTime?
+  isPrimary  Boolean @default(false)
+  duo        Duo @relation(fields: [duoId], references: [id], onDelete: Cascade)
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([duoId, userId])
+  @@index([userId, acceptedAt])
+}
+
+model MatchProposal {
+  id          String @id @default(uuid()) @db.Uuid
+  duoAId      String @db.Uuid
+  duoBId      String @db.Uuid
+  status      MatchProposalStatus @default(PENDING)
+  expiresAt   DateTime
+  finalizedAt DateTime?
+  createdAt   DateTime @default(now())
+  duoA        Duo @relation("proposalDuoA", fields: [duoAId], references: [id])
+  duoB        Duo @relation("proposalDuoB", fields: [duoBId], references: [id])
+  votes       MatchVote[]
+  @@unique([duoAId, duoBId, status])
+  @@index([status, expiresAt])
+}
+
+model MatchVote {
+  proposalId String @db.Uuid
+  userId     String @db.Uuid
+  choice     MatchVoteChoice
+  updatedAt  DateTime @updatedAt
+  proposal   MatchProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([proposalId, userId])
+}
+
+model Match {
+  id         String @id @default(uuid()) @db.Uuid
+  proposalId String @unique @db.Uuid
+  createdAt  DateTime @default(now())
+}

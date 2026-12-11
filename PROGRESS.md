@@ -1,0 +1,12 @@
+# Engineering progress
+
+## 2026-12-11
+
+- Inspected the repository: it contained only a README.
+- Added a strict NestJS/TypeScript service baseline.
+- Added PostgreSQL/Prisma models for users, sessions, friendships, duos, and consent-gated match voting.
+- Added Argon2id password hashing, age gate, hashed rotating refresh tokens, session revocation, validation, secure headers, and RFC-style error responses.
+- Added health/readiness endpoints, Docker Compose infrastructure, seed data, and initial implementation plan.
+- Not yet implemented: the remaining product modules, migrations, OpenAPI, WebSockets, workers, and the full automated test matrix.
+- `npm install`, `npm test` (2 tests), and `npm run build` pass after adding the Prisma CLI and Jest ESM mock.
+- `prisma generate` remains blocked by the un-applied `binaries.prisma.sh` network requirement; no checksum verification was bypassed.
