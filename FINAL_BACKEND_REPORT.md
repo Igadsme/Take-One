@@ -22,6 +22,8 @@ The assignment is not complete. The remaining product domains are intentionally 
 
 `prisma generate` could not download its verified engine checksum because `binaries.prisma.sh` is not currently allowed by the running environment. A configuration draft adding that host was saved and requires publication. Verification was not bypassed.
 
+The recovery remediation added strict environment configuration, authenticated logout, exact age eligibility, JWT issuer/audience/type checks, account/session status checks, atomic conditional refresh rotation, replay-family revocation, and an initial SQL migration. These are implemented but database-backed runtime verification remains blocked by the Prisma engine dependency.
+
 ## Remaining work
 
 Implement and test the identity/privacy graph, duos, availability, discovery, unanimous matchmaking, Socket.IO messaging, specialized modes, missions, polls, memories, progression, notifications, safety, moderation, media, workers, OpenAPI, migrations, integration/security/concurrency/load tests, CI, and the full frontend handoff package.

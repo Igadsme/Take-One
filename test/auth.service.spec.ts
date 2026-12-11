@@ -1,4 +1,3 @@
-jest.mock('jose', () => ({ SignJWT: class {}, jwtVerify: jest.fn() }));
 import { AuthService } from '../src/auth/auth.service';
 
 describe('AuthService', () => {

@@ -10,3 +10,4 @@
 - Not yet implemented: the remaining product modules, migrations, OpenAPI, WebSockets, workers, and the full automated test matrix.
 - `npm install`, `npm test` (2 tests), and `npm run build` pass after adding the Prisma CLI and Jest ESM mock.
 - `prisma generate` remains blocked by the un-applied `binaries.prisma.sh` network requirement; no checksum verification was bypassed.
+- Recovery remediation: strict config, JWT claim validation, exact date age checks, authenticated session ownership, refresh-family replay revocation, initial SQL migration, and audit evidence added.
