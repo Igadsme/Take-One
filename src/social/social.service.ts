@@ -83,6 +83,6 @@ export class SocialService {
   }
 
   private publicProjection(user: any, self: boolean) {
-    return { id: user.id, username: user.username, displayName: user.displayName, ...(self ? { email: user.email, dateOfBirth: user.dateOfBirth, status: user.status } : {}), profile: user.profile ? { bio: user.profile.bio, interests: user.profile.interests, timezone: user.profile.timezone, radiusKm: user.profile.radiusKm, isIncognito: self ? user.profile.isIncognito : undefined, visibility: self ? user.profile.visibility : undefined } : null };
+    return { id: user.id, username: user.username, displayName: user.displayName, ...(self ? { email: user.email, dateOfBirth: user.dateOfBirth, status: user.status } : {}), profile: user.profile ? { bio: user.profile.bio, interests: user.profile.interests, timezone: user.profile.timezone, radiusKm: user.profile.radiusKm, ...(self ? { isIncognito: user.profile.isIncognito, visibility: user.profile.visibility } : {}) } : null };
   }
 }
