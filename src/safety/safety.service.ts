@@ -4,6 +4,7 @@ import { atomic, DB, invalidateDuos, visible } from '../common/policy';
 import { randomUUID } from 'node:crypto';
 import * as argon2 from 'argon2';
 import {deleteMedia} from '../media/media.service';
+import {CLEAR_AVAILABILITY} from '../social/duo-location';
 import {permitIdentity} from '../auth/identity-throttle';
 type SubjectKind='USER'|'MESSAGE'|'MEDIA';
 type Resolution='DISMISS'|'REMOVE_CONTENT'|'SUSPEND';
@@ -88,7 +89,7 @@ export class SafetyService {
    await tx.activityMember.updateMany({where:{userId:actor},data:{feedback:null}});
    await tx.activityTask.deleteMany({where:{assigneeId:actor}});
    await tx.activity.updateMany({where:{ownerId:actor},data:{title:'Deleted activity',place:null,scheduledAt:null}});
-   await tx.duoMember.updateMany({where:{userId:actor},data:{availableFrom:null,availableUntil:null,regionCode:null}});
+   await tx.duoMember.updateMany({where:{userId:actor},data:CLEAR_AVAILABILITY});
    await tx.user.update({where:{id:actor},data:{email:key+'@deleted.invalid',username:'deleted_'+key,displayName:'Deleted user',passwordHash:'!',dateOfBirth:new Date('1900-01-01'),emailVerifiedAt:null,role:'USER'}});
    return {status:'DELETED'};
   });

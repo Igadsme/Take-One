@@ -10,7 +10,7 @@ class VoteDto {@IsEnum(MatchVoteChoice) choice!:MatchVoteChoice;}
 @UseGuards(AuthGuard)
 export class MatchingController {
  constructor(private readonly service:MatchingService){}
- @Get('duos/:id/discovery') discover(@Req() req:ReqUser,@Param('id',ParseUUIDPipe) id:string,@Query('after') after?:string){return this.service.discover(req.user.userId,id,after);}
+ @Get('duos/:id/discovery') discover(@Req() req:ReqUser,@Param('id',ParseUUIDPipe) id:string,@Query('after',new ParseUUIDPipe({optional:true})) after?:string){return this.service.discover(req.user.userId,id,after);}
  @Post('proposals') propose(@Req()req:ReqUser,@Body()dto:ProposalDto){return this.service.propose(req.user.userId,dto.duoId,dto.targetId);}
  @Get('proposals') list(@Req()req:ReqUser){return this.service.list(req.user.userId);}
  @Post('proposals/:id/vote') vote(@Req()req:ReqUser,@Param('id',ParseUUIDPipe)id:string,@Body()dto:VoteDto){return this.service.vote(req.user.userId,id,dto.choice);}

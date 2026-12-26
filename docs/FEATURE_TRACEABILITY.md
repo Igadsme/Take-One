@@ -19,3 +19,6 @@ Use VERIFIED only for workflows directly covered by successful checks; do not re
 
 ## M2 follow-up evidence
 [Dedicated identity/safety report](M2_IDENTITY_SAFETY.md): M2 implementation strengthened and the local regression passes on PostgreSQL 16.16, including provider test endpoints. Live email/object storage and formal coverage/security acceptance remain pending. Do not mark M2 production-verified.
+
+## M3 follow-up evidence
+See [M3 Duo and availability](M3_DUO_AVAILABILITY.md) for invitation authorization and concurrency, terminal state, deferred selection constraints, independent availability, approximate-radius/region-only location policy and the explicit remaining production gates. New tests: `test/m3.integration.spec.ts`, `test/m3.location.spec.ts`.

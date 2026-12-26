@@ -5,3 +5,4 @@
 - Hardened profile updates and refresh replay detection.
 - Not a production release; see Phase 1 report.
 - M2 follow-up: encrypted verification/reset jobs, identity throttling, content moderation, profile photo sanitation and deletion, re-authenticated account deactivation/deletion, reactivation and paged data export.
+- M3 follow-up: role-specific duo invitation actions and terminal metadata, selection and independent availability revocation/expiry, private approximate location and mutual radius checks, durable location change throttles, matching consent invalidation, database upgrade checks and lifecycle/HTTP/concurrency tests.

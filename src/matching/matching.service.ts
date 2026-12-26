@@ -1,14 +1,16 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { MatchVoteChoice, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma.service';
-import { allowed, atomic, DB, duoMember, notify } from '../common/policy';
+import { allowed, atomic, DB, duoMember, friends, notify } from '../common/policy';
+
+import { compatibleLocations } from '../social/duo-location';
 
 type Candidate=Prisma.DuoGetPayload<{include:{members:{include:{user:{include:{profile:true}}}}}}>;
 const include={members:{include:{user:{include:{profile:true}}}}} as const;
+const locations=(...duos:Candidate[])=>duos.flatMap(d=>d.members.map(m=>({...m,radiusKm:m.user.profile?.radiusKm??0})));
 export function eligible(duo:Candidate, now:Date) {
   if(duo.status!=='ACTIVE'||duo.members.length!==2) return false;
-  const region=duo.members[0].regionCode;
-  return !!region && duo.members.every(m=>m.acceptedAt && m.user.status==='ACTIVE' && m.user.emailVerifiedAt && m.user.activeDuoId===duo.id && m.user.profile?.visibility==='friends_and_discovery' && !m.user.profile.isIncognito && m.regionCode===region && m.availableFrom && m.availableFrom<=now && m.availableUntil && m.availableUntil>now);
+  return duo.members.every(m=>m.acceptedAt && m.user.status==='ACTIVE' && m.user.emailVerifiedAt && m.user.activeDuoId===duo.id && m.user.profile?.visibility==='friends_and_discovery' && !m.user.profile.isIncognito && m.availableFrom && m.availableFrom<=now && m.availableUntil && m.availableUntil>now)&&compatibleLocations(locations(duo));
 }
 @Injectable()
 export class MatchingService {
@@ -17,25 +19,31 @@ export class MatchingService {
   private async pair(db:DB,aId:string,bId:string) {
     const a=await this.get(db,aId),b=await this.get(db,bId),now=new Date();
     const ids=[...a.members,...b.members].map(m=>m.userId);
-    if(new Set(ids).size!==4||!eligible(a,now)||!eligible(b,now)||a.members[0].regionCode!==b.members[0].regionCode)throw new ForbiddenException('Duos ineligible');
+    if(new Set(ids).size!==4||!eligible(a,now)||!eligible(b,now)||!compatibleLocations(locations(a,b)))throw new ForbiddenException('Duos ineligible');
     await allowed(db,ids);
+    if(!await friends(db,a.members[0].userId,a.members[1].userId)||!await friends(db,b.members[0].userId,b.members[1].userId))throw new ForbiddenException('Duos ineligible');
     return {a,b,ids};
   }
   async discover(userId:string,duoId:string,after?:string) {
-    await duoMember(this.prisma,userId,duoId);const own=await this.get(this.prisma,duoId);
-    if(!eligible(own,new Date()))return {items:[],nextCursor:null};
-    const rows=await this.prisma.duo.findMany({where:{status:'ACTIVE',id:{not:duoId,...(after?{gt:after}:{})},members:{every:{regionCode:own.members[0].regionCode}}},include,orderBy:{id:'asc'},take:50});
-    const items=[];
-    for(const row of rows){
-      if(!eligible(row,new Date()))continue;
-      const ids=[...own.members,...row.members].map(m=>m.userId);
-      if(new Set(ids).size!==4||await this.prisma.block.count({where:{blockerId:{in:ids},blockedId:{in:ids}}}))continue;
-      const [a,b]=[duoId,row.id].sort();
-      if(await this.prisma.matchProposal.count({where:{duoAId:a,duoBId:b,OR:[{status:{in:['PENDING','VOTING']},expiresAt:{gt:new Date()}},{match:{is:{endedAt:null}}}]}}))continue;
-      const shared=[...new Set(own.interests)].filter(x=>row.interests.includes(x));
-      items.push({id:row.id,name:row.name,description:row.description,sharedInterests:shared,score:shared.length,members:row.members.map(m=>({id:m.userId,username:m.user.username,displayName:m.user.displayName}))});
-    }
-    return {items:items.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)),nextCursor:rows.length===50?rows[49].id:null};
+    return atomic(this.prisma,async tx=>{
+      await duoMember(tx,userId,duoId);const own=await this.get(tx,duoId),now=new Date();
+      if(!eligible(own,now))return {items:[],nextCursor:null};
+      const coarse=own.members.every(m=>m.cellLat!==null&&m.cellLng!==null);
+      const region=own.members[0].regionCode;
+      const locationFilter=coarse?{cellLat:{not:null},cellLng:{not:null}}:{regionCode:region,cellLat:null,cellLng:null};
+      const rows=await tx.duo.findMany({where:{status:'ACTIVE',id:{not:duoId,...(after?{gt:after}:{})},members:{every:{...locationFilter,availableFrom:{lte:now},availableUntil:{gt:now}}}},include,orderBy:{id:'asc'},take:50});
+      const items=[];
+      for(const row of rows){
+        if(!eligible(row,now)||!compatibleLocations(locations(own,row)))continue;
+        const ids=[...own.members,...row.members].map(m=>m.userId);
+        if(new Set(ids).size!==4||await tx.block.count({where:{blockerId:{in:ids},blockedId:{in:ids}}})||!await friends(tx,row.members[0].userId,row.members[1].userId))continue;
+        const [a,b]=[duoId,row.id].sort();
+        if(await tx.matchProposal.count({where:{duoAId:a,duoBId:b,OR:[{status:{in:['PENDING','VOTING']},expiresAt:{gt:now}},{match:{is:{endedAt:null}}}]}}))continue;
+        const shared=[...new Set(own.interests)].filter(x=>row.interests.includes(x));
+        items.push({id:row.id,name:row.name,description:row.description,sharedInterests:shared,score:shared.length,locationMode:coarse?'APPROXIMATE_RADIUS':'REGION_ONLY',members:row.members.map(m=>({id:m.userId,username:m.user.username,displayName:m.user.displayName}))});
+      }
+      return {items:items.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id)),nextCursor:rows.length===50?rows[49].id:null};
+    });
   }
   async propose(userId:string,ownId:string,targetId:string){
     return atomic(this.prisma,async tx=>{

@@ -18,3 +18,5 @@ Create the private object-storage bucket and provide credentials only if testing
 - TEST_DATABASE_URL=<isolated PostgreSQL URL> npm run test:integration (apply migrations first)
 - npm audit --omit=dev --audit-level=high
 - Frontend handoff: docs/FRONTEND_HANDOFF.md
+
+- Targeted M3 checks: `TEST_DATABASE_URL=<isolated _test PostgreSQL URL> npm run test:m3` (apply migrations first). See [M3 duo and availability](docs/M3_DUO_AVAILABILITY.md).

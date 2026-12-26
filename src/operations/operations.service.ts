@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../prisma.service';
-import { atomic, invalidateDuos } from '../common/policy';
+import { CLEAR_AVAILABILITY } from '../social/duo-location';
+import { atomic, invalidateDuos, invalidatePendingDuos } from '../common/policy';
 @Injectable()
 export class OperationsService implements OnModuleInit,OnModuleDestroy{
  private timer?:NodeJS.Timeout;
@@ -14,7 +15,10 @@ export class OperationsService implements OnModuleInit,OnModuleDestroy{
   try{await atomic(this.db,async tx=>{
    const now=new Date();
    const expired=await tx.duo.findMany({where:{status:'PENDING',inviteExpiresAt:{lte:now}},select:{id:true},take:100});
-   await invalidateDuos(tx,expired.map(d=>d.id));
+   await invalidateDuos(tx,expired.map(d=>d.id),'EXPIRED');
+   const windows=await tx.duoMember.findMany({where:{availableUntil:{lte:now}},select:{duoId:true},distinct:['duoId']});
+   await tx.duoMember.updateMany({where:{availableUntil:{lte:now}},data:CLEAR_AVAILABILITY});
+   await invalidatePendingDuos(tx,windows.map(w=>w.duoId));
    await tx.matchProposal.updateMany({where:{status:{in:['PENDING','VOTING']},expiresAt:{lte:now}},data:{status:'EXPIRED'}});
    await tx.activity.updateMany({where:{status:{in:['PENDING','ACTIVE']},expiresAt:{lte:now}},data:{status:'EXPIRED'}});
    await tx.accountToken.deleteMany({where:{expiresAt:{lt:new Date(now.getTime()-86400000)}}});

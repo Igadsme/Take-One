@@ -122,6 +122,8 @@ model Duo {
   updatedAt   DateTime @updatedAt
   pairKey     String?
   inviteExpiresAt DateTime?
+  endedAt DateTime?
+  endReason String?
   availableFrom DateTime?
   availableUntil DateTime?
   regionCode String?
@@ -129,6 +131,7 @@ model Duo {
   members     DuoMember[]
   proposalsA  MatchProposal[] @relation("proposalDuoA")
   proposalsB  MatchProposal[] @relation("proposalDuoB")
+  @@index([status, inviteExpiresAt])
 }
 
 model DuoMember {
@@ -139,10 +142,13 @@ model DuoMember {
   availableFrom DateTime?
   availableUntil DateTime?
   regionCode String?
+  cellLat Int?
+  cellLng Int?
   duo        Duo @relation(fields: [duoId], references: [id], onDelete: Cascade)
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([duoId, userId])
   @@index([userId, acceptedAt])
+  @@index([availableUntil])
 }
 
 model MatchProposal {

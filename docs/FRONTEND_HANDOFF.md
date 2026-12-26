@@ -23,3 +23,5 @@ Availability uses from/until ISO timestamps and a coarse regionCode. Each member
 External webhooks and object storage require credentials; media endpoint returns service unavailable if not configured. Do not assume production functionality until provider tests pass.
 
 M2 API update: see [M2 identity and safety](M2_IDENTITY_SAFETY.md). Account deactivate/delete now require password JSON body. Export has offset/limit and nextOffset. Add explicit reactivation, profile photo removal, content reports and admin review UI only for authorized roles. Verify/reset email requests queue work rather than sending synchronously.
+
+M3 API update: see [M3 duo and availability](M3_DUO_AVAILABILITY.md) for the member-specific response, explicit decline/cancel, single-duo selection/deselection, seven-day expiration and privacy-preserving location modes. Region-only discovery is not radius verified; opt into approximate integer cells for radius-aware discovery. Do not send exact GPS. No partner location/window is returned. Refresh state after 409 or on invitations expiring; send `{}` to revoke personal availability.

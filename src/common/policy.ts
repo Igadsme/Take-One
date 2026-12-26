@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Prisma, User, UserProfile } from '@prisma/client';
+import { CLEAR_AVAILABILITY } from '../social/duo-location';
 import { PrismaService } from '../prisma.service';
 export type DB = Prisma.TransactionClient;
 export type ProfileUser = User & { profile: UserProfile | null };
@@ -34,16 +35,25 @@ export async function visible(db: DB,viewer: string,user: ProfileUser) {
 export async function duoMember(db: DB, userId: string, duoId: string, active = true) {
   const duo = await db.duo.findUnique({where:{id:duoId},include:{members:true}});
   if (!duo || !duo.members.some(m=>m.userId===userId && m.acceptedAt) || (active && duo.status!=='ACTIVE')) throw new NotFoundException('Duo unavailable');
-  if(active) await allowed(db,duo.members.map(m=>m.userId));
+  if(active) {
+    await allowed(db,duo.members.map(m=>m.userId));
+    if(duo.members.length!==2||!duo.members.every(m=>m.acceptedAt)||!await friends(db,duo.members[0].userId,duo.members[1].userId))throw new NotFoundException('Duo unavailable');
+  }
   return duo;
 }
-export async function invalidateDuos(tx: DB, ids: string[]) {
+export type DuoEndReason='DECLINED'|'CANCELLED'|'EXPIRED'|'DISSOLVED'|'UNAVAILABLE';
+export async function invalidatePendingDuos(tx: DB, ids: string[]) {
   if (!ids.length) return;
-  await tx.duo.updateMany({where:{id:{in:ids}},data:{status:'DISSOLVED'}});
+  await tx.matchProposal.updateMany({where:{OR:[{duoAId:{in:ids}},{duoBId:{in:ids}}],status:{in:['PENDING','VOTING']}},data:{status:'INVALIDATED',finalizedAt:new Date()}});
+}
+export async function invalidateDuos(tx: DB, ids: string[], reason:DuoEndReason='UNAVAILABLE') {
+  if (!ids.length) return;
+  const now=new Date();
+  await tx.duo.updateMany({where:{id:{in:ids},status:{in:['PENDING','ACTIVE']}},data:{status:'DISSOLVED',endedAt:now,endReason:reason,availableFrom:null,availableUntil:null,regionCode:null}});
   await tx.user.updateMany({where:{activeDuoId:{in:ids}},data:{activeDuoId:null}});
-  const pending = {OR:[{duoAId:{in:ids}},{duoBId:{in:ids}}]};
-  await tx.matchProposal.updateMany({where:{...pending,status:{in:['PENDING','VOTING']}},data:{status:'INVALIDATED'}});
-  await tx.match.updateMany({where:{endedAt:null,proposal:pending},data:{endedAt:new Date()}});
+  await tx.duoMember.updateMany({where:{duoId:{in:ids}},data:CLEAR_AVAILABILITY});
+  await invalidatePendingDuos(tx,ids);
+  await tx.match.updateMany({where:{endedAt:null,proposal:{OR:[{duoAId:{in:ids}},{duoBId:{in:ids}}]}},data:{endedAt:now}});
 }
 export async function notify(db: DB, userId: string, kind: string, payload: Prisma.InputJsonValue) {
   const row=await db.notification.create({data:{userId,kind,payload}});
