@@ -20,3 +20,5 @@ Create the private object-storage bucket and provide credentials only if testing
 - Frontend handoff: docs/FRONTEND_HANDOFF.md
 
 - Targeted M3 checks: `TEST_DATABASE_URL=<isolated _test PostgreSQL URL> npm run test:m3` (apply migrations first). See [M3 duo and availability](docs/M3_DUO_AVAILABILITY.md).
+
+- Targeted M4 checks: `TEST_DATABASE_URL=<isolated _test PostgreSQL URL> npm run test:m4` (apply migrations first). See [M4 discovery and matching](docs/M4_DISCOVERY_MATCHING.md).

@@ -22,3 +22,6 @@ Use VERIFIED only for workflows directly covered by successful checks; do not re
 
 ## M3 follow-up evidence
 See [M3 Duo and availability](M3_DUO_AVAILABILITY.md) for invitation authorization and concurrency, terminal state, deferred selection constraints, independent availability, approximate-radius/region-only location policy and the explicit remaining production gates. New tests: `test/m3.integration.spec.ts`, `test/m3.location.spec.ts`.
+
+## M4 follow-up evidence
+See [M4 discovery and matching](M4_DISCOVERY_MATCHING.md) for database-backed eligibility, globally ranked explainable discovery and signed cursors, four-person participant snapshots, private consent and idempotent finalization/closure, enforced match conversation membership, anti-spam cooldown and concurrency tests. New tests: `test/m4.integration.spec.ts` and `test/m4.cursor.spec.ts`.

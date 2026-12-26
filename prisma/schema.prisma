@@ -70,6 +70,7 @@ model User {
   sentFriendships Friendship[] @relation("friendshipSender")
   receivedFriendships Friendship[] @relation("friendshipReceiver")
   votes           MatchVote[]
+  matchParticipants MatchParticipant[]
 }
 
 model UserProfile {
@@ -149,6 +150,8 @@ model DuoMember {
   @@id([duoId, userId])
   @@index([userId, acceptedAt])
   @@index([availableUntil])
+  @@index([regionCode, availableUntil])
+  @@index([cellLat, availableUntil])
 }
 
 model MatchProposal {
@@ -162,8 +165,21 @@ model MatchProposal {
   duoA        Duo @relation("proposalDuoA", fields: [duoAId], references: [id])
   duoB        Duo @relation("proposalDuoB", fields: [duoBId], references: [id])
   votes       MatchVote[]
+  participants MatchParticipant[]
   match Match?
   @@index([status, expiresAt])
+  @@index([duoAId, duoBId, status, finalizedAt])
+  @@index([createdAt, id])
+}
+
+model MatchParticipant {
+  proposalId String @db.Uuid
+  userId String @db.Uuid
+  proposal MatchProposal @relation(fields:[proposalId], references:[id], onDelete:Cascade)
+  user User @relation(fields:[userId], references:[id], onDelete:Restrict)
+  votes MatchVote[]
+  @@id([proposalId,userId])
+  @@index([userId,proposalId])
 }
 
 model MatchVote {
@@ -173,12 +189,14 @@ model MatchVote {
   updatedAt  DateTime @updatedAt
   proposal   MatchProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  participant MatchParticipant @relation(fields:[proposalId,userId],references:[proposalId,userId],onDelete:Restrict)
   @@id([proposalId, userId])
 }
 
 model Match {
   id         String @id @default(uuid()) @db.Uuid
   proposalId String @unique @db.Uuid
+  pairKey String
   createdAt  DateTime @default(now())
   endedAt DateTime?
   proposal MatchProposal @relation(fields: [proposalId], references: [id])

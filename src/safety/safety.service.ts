@@ -30,7 +30,7 @@ export class SafetyService {
    const shared=await tx.duo.findMany({where:{AND:[{members:{some:{userId:actor}}},{members:{some:{userId:target}}}]},select:{id:true}});
    await invalidateDuos(tx,shared.map(d=>d.id));
    const between={OR:[{duoA:{members:{some:{userId:actor}}},duoB:{members:{some:{userId:target}}}},{duoA:{members:{some:{userId:target}}},duoB:{members:{some:{userId:actor}}}}]};
-   await tx.matchProposal.updateMany({where:{...between,status:{in:['PENDING','VOTING']}},data:{status:'INVALIDATED'}});
+   await tx.matchProposal.updateMany({where:{...between,status:{in:['PENDING','VOTING']}},data:{status:'INVALIDATED',finalizedAt:new Date()}});
    await tx.match.updateMany({where:{endedAt:null,proposal:between},data:{endedAt:new Date()}});
    await tx.activity.updateMany({where:{status:{in:['PENDING','ACTIVE']},AND:[{members:{some:{userId:actor}}},{members:{some:{userId:target}}}]},data:{status:'CANCELLED'}});
    return {blocked:true};
@@ -101,6 +101,7 @@ export class SafetyService {
   const page={skip:offset,take:limit+1};
   const data={
    messages:await this.db.message.findMany({where:{senderId:actor},select:{id:true,text:true,createdAt:true,deletedAt:true,conversationId:true,mediaId:true},orderBy:{id:'asc'},...page}),
+   matchParticipants:await this.db.matchParticipant.findMany({where:{userId:actor},select:{proposalId:true,userId:true},orderBy:{proposalId:'asc'},...page}),
    votes:await this.db.matchVote.findMany({where:{userId:actor},orderBy:{proposalId:'asc'},...page}),
    activities:await this.db.activityMember.findMany({where:{userId:actor},orderBy:{activityId:'asc'},...page}),
    blocks:await this.db.block.findMany({where:{blockerId:actor},select:{blockedId:true,createdAt:true},orderBy:{blockedId:'asc'},...page}),

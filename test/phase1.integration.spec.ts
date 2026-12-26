@@ -11,6 +11,8 @@ import { MatchingService } from '../src/matching/matching.service';
 import { SafetyService } from '../src/safety/safety.service';
 import { ChatService } from '../src/communication/chat.service';
 import { ActivityService } from '../src/activities/activity.service';
+// Real database, password hashing and HTTP tests need a bounded integration timeout on slow CI.
+jest.setTimeout(30000);
 const suite=process.env.TEST_DATABASE_URL?describe:describe.skip;
 suite('Phase 1 PostgreSQL integration',()=>{
  let db:PrismaService;

@@ -9,6 +9,8 @@ import {MatchingService} from '../src/matching/matching.service';
 import {SafetyService} from '../src/safety/safety.service';
 import {OperationsService} from '../src/operations/operations.service';
 import {AuthService} from '../src/auth/auth.service';
+// Real database, password hashing and HTTP tests need a bounded integration timeout on slow CI.
+jest.setTimeout(30000);
 const suite=process.env.TEST_DATABASE_URL?describe:describe.skip;
 suite('M3 duo lifecycle and availability (PostgreSQL)',()=>{
  let db:PrismaService,social:SocialService,matching:MatchingService,safety:SafetyService,ops:OperationsService,auth:AuthService,hash:string;

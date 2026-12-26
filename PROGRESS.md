@@ -23,3 +23,6 @@ M2 verification: all 32 tests (five suites) passed on PostgreSQL 16.16, six migr
 
 ## 2026-12-25 — M3 targeted follow-up
 Implemented and tested invitation roles and terminal reasons, expiry, active selection/deselection, private individual availability, approximate cell radius/region-only modes, rate limiting and pending proposal invalidation. Seven migrations applied to isolated PostgreSQL 16.16; populated legacy upgrade test passed after correction of deferred trigger event handling. All 51 tests passed (seven suites), statements 80.09%, branches 73.69%, lines 93.24%, production dependency audit zero known vulnerabilities; build, lint and typecheck passed. See docs/M3_DUO_AVAILABILITY.md. GO to continue M4; Phase 1 production NO-GO remains.
+
+## 2026-12-26 — M4 targeted follow-up
+Global discovery rank and signed pagination, shared hard eligibility, four-person snapshot/private voting, match/chat integrity, expiry and member-only unmatch, cooldown and account quota controls implemented. PostgreSQL 16.16 fresh eight-migration pass plus populated M3 upgrade; 72/72 tests (nine suites), 82.23% statements, 76.16% branches, 94.05% lines; production dependency audit zero known vulnerabilities. Build/lint/typecheck passed. M3 push CI previously passed. See docs/M4_DISCOVERY_MATCHING.md. GO to continue M5 development; production NO-GO remains.
