@@ -1,0 +1,40 @@
+# Phase 1 engineering handoff
+
+Status: working implementation branch, **NO-GO for production/frontend freeze until the open acceptance gates below are addressed**.
+
+## Scope and product decisions
+- NestJS modular services, PostgreSQL/Prisma retained; no frontend or production deployment.
+- Existing API paths retained where feasible. Discovery uses caller-selected coarse region codes and requires both users to opt into active duo/availability, verified email, and discovery visibility. Region codes are not exact coordinates; distance/radius matching is not complete.
+- Standard match requires four distinct, active participants; private votes are only returned to their owner. A decline closes the proposal without identifying the voter.
+- Social modes share an activity lifecycle with mode-specific minimum participant counts and time limits, and invitations restricted to friends or active matches. These are initial product rules, not a complete independently specified mode engine.
+- Email/push use HTTPS provider webhook contracts; provider credentials and deployment are not configured. In-app notifications are authoritative. No live messages were sent to real users.
+- S3 private objects and short-lived signed links; image magic-byte and size checks. No malware scanning or image decoding/re-encoding yet.
+- PostgreSQL job claiming provides retries and dead-letter state; Redis is optional for Socket.IO cross-instance broadcasts. Expiration sweep is idempotent.
+- Account deletion anonymizes account identity, invalidates sessions/duos/matches and schedules private media removal; historical records retain opaque identifiers, and full retention/legal policy remains to be reviewed.
+
+## Milestones
+| Milestone | Evidence | Remaining acceptance work |
+|---|---|---|
+| M2 Identity/privacy | Account token workflows, profile changes, block/report, account removal/export, session management, rate-limit and media paths | Live email/S3, provider verification, comprehensive privacy-export/deletion and policy audit, moderation of content other than users |
+| M3 Duos | Serializable membership workflows, canonical pair constraint, deferred membership trigger, active selection, per-member availability | Complete location distance/radius and permissions policy, concurrency matrix, invitation confirmation and expiration edge cases |
+| M4 Matching | Discovery, eligibility, private ballots, transactional finalization, one match/conversation, cancellation/block invalidation | Broader recommendation scoring, distance, load/concurrency coverage, pagination refinement |
+| M5 Communication | Durable text and image reference support, direct/match chat, WebSocket auth, subscription, send, read/archive/delete, persistent history | Live S3/Redis, typing, per-member receipt fanout, content reporting and moderation, more WebSocket integration |
+| M6 Social modes | Mode-specific shared activity state and invitation policy | Distinct mode roles/workflows, available-duo discovery for Emergency, production-level mode tests |
+| M7 Missions | Scheduling, reschedule and reconsent, polling, tasks, private feedback, calendar export | Reliable reminder scheduling and queue integration, complete collaboration/permission semantics |
+| M8 Operations | In-app notification, device prefs, push job, cleanup job, admin report queue, audit record, progression counters | Live push and storage, automated orphan cleanup, full export/retention, achievements/memories breadth, metrics, admin operations breadth |
+| M9 Hardening | PostgreSQL migrations, local compose, Dockerfile, CI workflow, TypeScript, lint, tests, development Swagger | Final coverage thresholds, security/audit signoff, production image/Redis/S3 verification, load/restore tests, complete OpenAPI contract and live CI evidence |
+
+## Verification
+See final test evidence recorded below. No release is authorized. Never infer an external provider works from an adapter compiling.
+
+### Local verification, December 25 2026
+- Dependency installation: PASS; Prisma Client 6.19.3 generation PASS (no checksum bypass).
+- Real isolated embedded PostgreSQL 19.0 test instance (TCP loopback only): all five migrations, including four new Phase 1 migrations, applied successfully. CI is configured for PostgreSQL 16; that version has not been executed here.
+- Build, strict type check, and ESLint: PASS. Lint configuration is a minimal correctness ruleset, not a full security review.
+- Jest: 3 suites, 16 tests, 16 passed; 12 database-backed workflows, including true HTTP and live Socket.IO delivery. Tests include two original auth and two original social unit tests.
+- Reported statement coverage 62.69%; branch coverage 47.07%; lines 75.8%; functions 45.54%. These are below the requested thresholds (85% statements, 80% branches, 95% critical module statements); additional unexercised paths remain.
+- npm audit --omit=dev: 0 known vulnerabilities in the returned audit (0 critical/high/moderate/low). Upgraded Zod to 4.6.7+ and applied targeted overrides of deepmerge-ts 8.0.3 and effect 3.22.6 within Prisma configuration; Prisma 6 generation and migration passed afterward.
+- Actual verified flows: baseline registration rejection, login/session ownership/logout, token rotation and confirmed replay, single-use reset/revocation, profile update/privacy, reverse friend-request concurrency, duo acceptance and per-member availability, private vote authorization and four-person concurrent finalization, message idempotency/membership, activities/polls/tasks, blocking/invalidation, database constraint rejection, authenticated HTTP and Socket.IO.
+- Not verified: external email/push hooks, live S3/MinIO, Redis cross-instance, Android/iOS frontend, Docker production build, remote CI, load/performance, backup/restore, full account deletion/retention, exhaustive authorization matrix. No production system was deployed or real notifications sent.
+
+**Decision: NO-GO for declaring Phase 1 complete or production-ready.** A substantial working backend is suitable for controlled continued development and contract review. Complete remaining acceptance gates before merging/releasing or freezing the frontend API.

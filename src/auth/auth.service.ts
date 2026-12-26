@@ -4,6 +4,7 @@ import * as argon2 from 'argon2';
 import jwt from 'jsonwebtoken';
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { loadConfig } from '../config';
+import { atomic } from '../common/policy';
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const sameHash = (a: string, b: string) => { const left = Buffer.from(a); const right = Buffer.from(b); return left.length === right.length && timingSafeEqual(left, right); };
@@ -35,16 +36,24 @@ export class AuthService {
     return { accessToken: this.accessToken(user.id, session.id), refreshToken, sessionId: session.id };
   }
   async refresh(refreshToken: string, sessionId: string) {
-    const session = await this.prisma.session.findUnique({ where: { id: sessionId }, include: { user: { select: { status: true } } } }); const now = new Date();
-    if (!session || session.revokedAt || session.expiresAt <= now || session.user.status !== 'ACTIVE' || !sameHash(session.refreshTokenHash, hashToken(refreshToken))) {
-      if (session) await this.prisma.session.updateMany({ where: { familyId: session.familyId, revokedAt: null }, data: { revokedAt: now } });
-      throw new UnauthorizedException('Invalid refresh session');
-    }
-    const next = randomBytes(48).toString('base64url');
-    const rotated = await this.prisma.session.updateMany({ where: { id: session.id, revokedAt: null, expiresAt: { gt: now }, refreshTokenHash: session.refreshTokenHash }, data: { refreshTokenHash: hashToken(next) } });
-    if (rotated.count !== 1) { await this.prisma.session.updateMany({ where: { familyId: session.familyId, revokedAt: null }, data: { revokedAt: now } }); throw new UnauthorizedException('Refresh token replay detected'); }
-    return { accessToken: this.accessToken(session.userId, session.id), refreshToken: next, sessionId };
+    const digest = hashToken(refreshToken); const next = randomBytes(48).toString('base64url');
+    const result=await atomic(this.prisma,async tx=>{
+      const session=await tx.session.findUnique({where:{id:sessionId},include:{user:{select:{status:true}}}});
+      const now=new Date();
+      if(!session||session.revokedAt||session.expiresAt<=now||session.user.status!=='ACTIVE')return null;
+      if(!sameHash(session.refreshTokenHash,digest)){
+        const replay=await tx.refreshReplay.findUnique({where:{digest}});
+        if(replay?.sessionId===session.id)await tx.session.updateMany({where:{familyId:session.familyId,revokedAt:null},data:{revokedAt:now}});
+        return null;
+      }
+      await tx.refreshReplay.create({data:{digest,sessionId:session.id}});
+      await tx.session.update({where:{id:session.id},data:{refreshTokenHash:hashToken(next)}});
+      return {userId:session.userId,id:session.id};
+    });
+    if(!result)throw new UnauthorizedException('Invalid refresh session');
+    return {accessToken:this.accessToken(result.userId,result.id),refreshToken:next,sessionId};
   }
+
   async verifyAccess(token: string): Promise<{ userId: string; sessionId: string }> {
     try {
       const config = loadConfig(); const claims = jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'], issuer: config.JWT_ISSUER, audience: config.JWT_AUDIENCE });

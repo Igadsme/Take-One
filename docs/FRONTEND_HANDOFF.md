@@ -1,0 +1,23 @@
+# Frontend integration (development only)
+Base URL /api/v1. Authenticate with Authorization: Bearer <access token>. Refresh uses sessionId and refreshToken. On refresh replay, the session is revoked. Never expose individual votes to other users. User identity comes from the authenticated session, not the request body.
+
+Development API browser: /docs and /docs-json; generated Swagger is preliminary, not a frozen contract.
+
+- /auth/register, /auth/login, /auth/refresh, /auth/logout, /auth/logout-all
+- /auth/verification/request, /auth/verification/confirm, /auth/password/request, /auth/password/reset, /auth/password/change, /auth/sessions
+- /users/me, /profiles/me, /profiles/:username, /users/search/:query
+- /friends, /friends/requests, /friends/:userId, /friends/requests/:id/accept, /friends/requests/:id/decline
+- /duos, /duos/:id, /duos/:id/accept, /duos/:id/dissolve, /duos/:id/select, /duos/:id/availability, /duos/:id/discovery
+- /proposals, /proposals/:id/vote, /proposals/:id/cancel
+- /conversations, /conversations/:id/messages, /conversations/:id/read, /conversations/:id/archive
+- /activities, /activities/:id, /activities/:id/respond, /activities/:id/status, /activities/:id/schedule, /activities/:id/calendar, /activities/:id/polls, /activities/:id/polls/:pollId/vote, /activities/:id/tasks, /activities/:id/tasks/:taskId/done, /activities/:id/feedback
+- /progression/me, /notifications, /notifications/unread, /notifications/:id/read, /notifications/preferences, /notifications/devices
+- /media, /media/:id, /profiles/me/photo, /profiles/:username/photo (multipart field file)
+- /blocks, /blocks/:id, /reports, /account/deactivate, /account/export, /account
+- /admin/reports, /admin/reports/:id/resolve (server-admin role only)
+
+Socket.IO namespace /chat. Supply auth.token with current access token. Emit subscribe {conversationId}, send {conversationId,clientId,text,mediaId?}. Server emits message for authorized subscribed recipients. Reconnect with a fresh token and fetch HTTP history to recover missed events. Idempotent clientId must be reused when retrying the exact same message.
+
+Availability uses from/until ISO timestamps and a coarse regionCode. Each member sets their own window. Both select the same active duo and verify email before discovery. Omission of both availability timestamps clears availability.
+
+External webhooks and object storage require credentials; media endpoint returns service unavailable if not configured. Do not assume production functionality until provider tests pass.

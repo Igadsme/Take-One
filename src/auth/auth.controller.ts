@@ -1,11 +1,13 @@
 import { Body, Controller, Headers, Post, Req, UseGuards } from '@nestjs/common';
-import { IsEmail, IsISO8601, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsEmail, IsISO8601, IsOptional, IsString, MinLength, MaxLength, Matches, IsUUID } from 'class-validator';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './auth.guard';
-class RegisterDto { @IsEmail() email!: string; @IsString() @MinLength(3) username!: string; @IsString() @MinLength(1) displayName!: string; @IsString() @MinLength(12) password!: string; @IsISO8601({ strict: true }) dateOfBirth!: string; }
-class LoginDto { @IsEmail() email!: string; @IsString() password!: string; @IsOptional() @IsString() deviceName?: string; }
-class RefreshDto { @IsString() refreshToken!: string; @IsString() sessionId!: string; }
+class RegisterDto { @IsEmail() email!: string; @IsString() @MinLength(3) @MaxLength(32) @Matches(/^[A-Za-z0-9_]+$/) username!: string; @IsString() @MinLength(1) @MaxLength(100) displayName!: string; @IsString() @MinLength(12) @MaxLength(128) password!: string; @IsISO8601({ strict: true }) dateOfBirth!: string; }
+class LoginDto { @IsEmail() email!: string; @IsString() @MaxLength(128) password!: string; @IsOptional() @IsString() deviceName?: string; }
+class RefreshDto { @IsString() refreshToken!: string; @IsUUID() sessionId!: string; }
 @Controller('api/v1/auth')
+@Throttle({default:{limit:15,ttl:60000}})
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
   @Post('register') register(@Body() dto: RegisterDto) { return this.auth.register(dto); }

@@ -1,0 +1,4 @@
+# Security notes
+Authentication verifies active user/session and JWT issuer, audience, type, expiry. Refresh digests are rotated transactionally; confirmed consumed-token replays revoke sessions, random invalid tokens do not. Password reset revokes sessions. User data access uses membership/visibility/block checks. Sensitive coordinates are not collected; coarse region codes are user-provided. Media retrieval requires owner/profile visibility/conversation consent. Signed media URLs have a 60-second expiry and cannot be revoked before expiry.
+
+Current gaps: formal threat-model review, device/provider provisioning, distributed HTTP throttling, comprehensive authorization matrix, content moderation/media malware scanning, data retention and deletion audit, external provider and cloud configuration, dependency and load testing. Do not publish as production-ready.

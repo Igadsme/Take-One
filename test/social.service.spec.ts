@@ -2,6 +2,7 @@ import { SocialService } from '../src/social/social.service';
 
 describe('SocialService', () => {
   const prisma = {
+    block: {count: jest.fn().mockResolvedValue(0)},
     user: { findUnique: jest.fn(), findMany: jest.fn(), update: jest.fn() },
     friendship: { findFirst: jest.fn(), create: jest.fn(), findUnique: jest.fn(), update: jest.fn(), findMany: jest.fn() },
     duo: { findFirst: jest.fn(), create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
