@@ -15,3 +15,8 @@
 
 ## 2026-12-25 — Phase 1 implementation branch
 Expanded identity and safety, duo lifecycle, discovery and private voting, communication, activities, notifications, storage, jobs and moderation. Added migration constraints and test coverage for the core workflows. See docs/PHASE_1_FINAL_REPORT.md for exact verification and remaining blockers. Do not treat the Phase 1 acceptance gates as closed.
+
+## 2026-12-25 — M2 targeted follow-up
+Hardened identity and recovery, encrypted durable email delivery, database-backed throttles, sanitized private images, user/content reports with staff evidence and resolution, current-password protected deactivate/delete, explicit reactivation and paginated private-data export. Added isolated PostgreSQL/provider tests. See docs/M2_IDENTITY_SAFETY.md.
+
+M2 verification: all 32 tests (five suites) passed on PostgreSQL 16.16, six migrations applied, production dependency audit zero known vulnerabilities, statements 75.98%, branches 64.66%. M2 can support continued development; formal production-grade acceptance requires remaining provider/coverage/security gates.

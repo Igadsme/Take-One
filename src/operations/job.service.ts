@@ -3,6 +3,7 @@ import {PrismaService} from '../prisma.service';
 import {Job} from '@prisma/client';
 import {S3Client,DeleteObjectCommand} from '@aws-sdk/client-s3';
 import {z} from 'zod';
+import {emailSettings,emailPayload,openToken} from '../auth/email-outbox';
 @Injectable()
 export class JobService implements OnModuleInit,OnModuleDestroy{
  private timer?:NodeJS.Timeout;private running=false;private logger=new Logger(JobService.name);
@@ -12,21 +13,29 @@ export class JobService implements OnModuleInit,OnModuleDestroy{
  async tick(){
   if(this.running)return;this.running=true;
   try{
-   const claimed=await this.db.$queryRaw<Job[]>`UPDATE "Job" SET "state"='RUNNING',"attempts"="attempts"+1,"lockedUntil"=CURRENT_TIMESTAMP+interval '60 seconds'
-     WHERE "id"=(SELECT "id" FROM "Job" WHERE ("state"='PENDING' AND "runAt"<=CURRENT_TIMESTAMP) OR ("state"='RUNNING' AND "lockedUntil"<CURRENT_TIMESTAMP) ORDER BY "runAt" LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`;
+   const claimed=await this.db.$queryRaw<Job[]>`UPDATE "Job" SET "state"='RUNNING',"attempts"="attempts"+1,"lockedUntil"=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')+interval '60 seconds'
+     WHERE "id"=(SELECT "id" FROM "Job" WHERE ("state"='PENDING' AND "runAt"<=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')) OR ("state"='RUNNING' AND "lockedUntil"<(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')) ORDER BY "runAt" LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`;
    for(const job of claimed){
-    try{await this.run(job);await this.db.job.updateMany({where:{id:job.id,state:'RUNNING',attempts:job.attempts},data:{state:'DONE',lockedUntil:null}});}
-    catch{const dead=job.attempts>=5;await this.db.job.updateMany({where:{id:job.id,state:'RUNNING',attempts:job.attempts},data:{state:dead?'DEAD':'PENDING',lockedUntil:null,runAt:new Date(Date.now()+Math.min(3600000,10000*2**job.attempts))}});if(dead)this.logger.error('Job moved to dead-letter state');}
+    try{await this.run(job);await this.db.job.updateMany({where:{id:job.id,state:'RUNNING',attempts:job.attempts},data:{state:'DONE',lockedUntil:null,...(job.kind==='ACCOUNT_EMAIL'?{payload:{}}:{})}});}
+    catch{const dead=job.attempts>=5;await this.db.job.updateMany({where:{id:job.id,state:'RUNNING',attempts:job.attempts},data:{state:dead?'DEAD':'PENDING',lockedUntil:null,...(dead&&job.kind==='ACCOUNT_EMAIL'?{payload:{}}:{}),runAt:new Date(Date.now()+Math.min(3600000,10000*2**job.attempts))}});if(dead)this.logger.error('Job moved to dead-letter state');}
    }
   }finally{this.running=false;}
  }
  private async run(job:Job){
+  if(job.kind==='ACCOUNT_EMAIL'){
+   const {tokenId,sealed}=emailPayload.parse(job.payload);
+   const row=await this.db.accountToken.findUnique({where:{id:tokenId},include:{user:{select:{email:true,status:true,emailVerifiedAt:true}}}});
+   if(!row||row.usedAt||row.expiresAt<=new Date()||row.user.status!=='ACTIVE'||(row.purpose==='VERIFY'&&row.user.emailVerifiedAt))return;
+   const cfg=emailSettings(),token=openToken(sealed,tokenId,cfg.key);
+   const res=await fetch(cfg.url,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.secret,'Idempotency-Key':job.id},body:JSON.stringify({email:row.user.email,purpose:row.purpose,token,expiresAt:row.expiresAt}),signal:AbortSignal.timeout(15000)});
+   if(!res.ok)throw new Error('Email provider rejected');return;
+  }
   if(job.kind==='DELETE_MEDIA'){
    const {key}=z.object({key:z.string().startsWith('private/')}).parse(job.payload);
    const bucket=process.env.S3_BUCKET,region=process.env.S3_REGION;
    if(!bucket||!region)throw new Error('Storage unavailable');
    const client=new S3Client({region,endpoint:process.env.S3_ENDPOINT,forcePathStyle:!!process.env.S3_ENDPOINT});
-   await client.send(new DeleteObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(20000)});return;
+   try{await client.send(new DeleteObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(20000)});}finally{client.destroy();}return;
   }
   if(job.kind==='PUSH'){
    const {notificationId}=z.object({notificationId:z.string().uuid()}).parse(job.payload);

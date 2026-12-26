@@ -41,7 +41,7 @@ export class ChatService {
    await this.access(tx,userId,id);
    const existing=await tx.message.findUnique({where:{conversationId_senderId_clientId:{conversationId:id,senderId:userId,clientId}}});
    if(existing){if(existing.text!==text||existing.mediaId!==(mediaId??null)||existing.deletedAt)throw new ConflictException('Message key already used');return existing;}
-   if(mediaId&&!await tx.media.findFirst({where:{id:mediaId,ownerId:userId,message:null}}))throw new NotFoundException('Media unavailable');
+   if(mediaId&&!await tx.media.findFirst({where:{id:mediaId,ownerId:userId,purpose:'CHAT',message:null}}))throw new NotFoundException('Media unavailable');
    return tx.message.create({data:{conversationId:id,senderId:userId,clientId,text,mediaId}});
   });
   this.events.emit('message',message);return message;

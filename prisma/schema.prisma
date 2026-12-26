@@ -296,6 +296,10 @@ model Report {
   reporterId String @db.Uuid
   targetId String @db.Uuid
   reason String
+  subjectKind String @default("USER")
+  subjectId String? @db.Uuid
+  resolution String?
+  resolvedAt DateTime?
   status String @default("OPEN")
   createdAt DateTime @default(now())
   reporter User @relation("reporter", fields: [reporterId], references: [id], onDelete: Restrict)
@@ -326,6 +330,7 @@ model Media {
   ownerId String @db.Uuid
   key String @unique
   mime String
+  purpose String @default("CHAT")
   size Int
   createdAt DateTime @default(now())
   owner User @relation(fields:[ownerId],references:[id],onDelete:Restrict)
@@ -349,4 +354,11 @@ model RefreshReplay {
   consumedAt DateTime @default(now())
   session Session @relation(fields:[sessionId],references:[id],onDelete:Cascade)
   @@index([sessionId])
+}
+
+model IdentityThrottle {
+  key String @id
+  attempts Int @default(1)
+  expiresAt DateTime
+  @@index([expiresAt])
 }

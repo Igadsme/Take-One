@@ -47,6 +47,6 @@ export async function invalidateDuos(tx: DB, ids: string[]) {
 }
 export async function notify(db: DB, userId: string, kind: string, payload: Prisma.InputJsonValue) {
   const row=await db.notification.create({data:{userId,kind,payload}});
-  if(process.env.PUSH_WEBHOOK_URL) await db.job.create({data:{kind:'PUSH',payload:{notificationId:row.id},dedupeKey:'push:'+row.id}});
+  if(process.env.PUSH_WEBHOOK_URL) await db.job.create({data:{kind:'PUSH',runAt:new Date(),payload:{notificationId:row.id},dedupeKey:'push:'+row.id}});
   return row;
 }

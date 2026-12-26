@@ -12,11 +12,12 @@ export class SocialService {
     return this.projection(user,true);
   }
   async updateProfile(userId: string, input: ProfileInput) {
+    if(Object.values(input).some(x=>x===null))throw new BadRequestException('Profile fields cannot be null');
     const {displayName,...profile} = input;
     if (displayName !== undefined && !displayName.trim()) throw new BadRequestException('Display name cannot be empty');
-    if (profile.visibility && !['friends_and_discovery','friends','private'].includes(profile.visibility)) throw new BadRequestException('Invalid visibility');
+    if (profile.visibility !== undefined && !['friends_and_discovery','friends','private'].includes(profile.visibility)) throw new BadRequestException('Invalid visibility');
     if (profile.radiusKm !== undefined && (profile.radiusKm<1 || profile.radiusKm>250)) throw new BadRequestException('Discovery radius is out of range');
-    if (profile.timezone) try { new Intl.DateTimeFormat('en',{timeZone:profile.timezone}); } catch { throw new BadRequestException('Invalid timezone'); }
+    if (profile.timezone !== undefined) try { new Intl.DateTimeFormat('en',{timeZone:profile.timezone}); } catch { throw new BadRequestException('Invalid timezone'); }
     if(profile.interests && (profile.interests.length>20 || profile.interests.some(x=>x.length>60))) throw new BadRequestException('Too many interests');
     const user = await this.prisma.user.update({where:{id:userId},data:{
       ...(displayName===undefined?{}:{displayName:displayName.trim()}),
@@ -40,6 +41,8 @@ export class SocialService {
     if(userId===targetId) throw new BadRequestException('Cannot friend yourself');
     return atomic(this.prisma,async tx=>{
       await allowed(tx,[userId,targetId]);
+      const target=await tx.user.findUnique({where:{id:targetId},include:{profile:true}});
+      if(!target||!await visible(tx,userId,target))throw new NotFoundException('Profile not found');
       const existing=await tx.friendship.findFirst({where:{OR:[{senderId:userId,receiverId:targetId},{senderId:targetId,receiverId:userId}]}});
       if(existing) throw new BadRequestException('Friendship already exists or is pending');
       const row=await tx.friendship.create({data:{senderId:userId,receiverId:targetId}});

@@ -18,6 +18,7 @@ export class OperationsService implements OnModuleInit,OnModuleDestroy{
    await tx.matchProposal.updateMany({where:{status:{in:['PENDING','VOTING']},expiresAt:{lte:now}},data:{status:'EXPIRED'}});
    await tx.activity.updateMany({where:{status:{in:['PENDING','ACTIVE']},expiresAt:{lte:now}},data:{status:'EXPIRED'}});
    await tx.accountToken.deleteMany({where:{expiresAt:{lt:new Date(now.getTime()-86400000)}}});
+   await tx.identityThrottle.deleteMany({where:{expiresAt:{lte:now}}});
   });}finally{this.running=false;}
  }
  async preferences(userId:string,enabled:boolean){await this.db.user.update({where:{id:userId},data:{pushEnabled:enabled}});return {pushEnabled:enabled};}

@@ -21,3 +21,5 @@ Socket.IO namespace /chat. Supply auth.token with current access token. Emit sub
 Availability uses from/until ISO timestamps and a coarse regionCode. Each member sets their own window. Both select the same active duo and verify email before discovery. Omission of both availability timestamps clears availability.
 
 External webhooks and object storage require credentials; media endpoint returns service unavailable if not configured. Do not assume production functionality until provider tests pass.
+
+M2 API update: see [M2 identity and safety](M2_IDENTITY_SAFETY.md). Account deactivate/delete now require password JSON body. Export has offset/limit and nextOffset. Add explicit reactivation, profile photo removal, content reports and admin review UI only for authorized roles. Verify/reset email requests queue work rather than sending synchronously.

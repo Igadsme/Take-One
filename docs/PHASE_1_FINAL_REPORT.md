@@ -38,3 +38,6 @@ See final test evidence recorded below. No release is authorized. Never infer an
 - Not verified: external email/push hooks, live S3/MinIO, Redis cross-instance, Android/iOS frontend, Docker production build, remote CI, load/performance, backup/restore, full account deletion/retention, exhaustive authorization matrix. No production system was deployed or real notifications sent.
 
 **Decision: NO-GO for declaring Phase 1 complete or production-ready.** A substantial working backend is suitable for controlled continued development and contract review. Complete remaining acceptance gates before merging/releasing or freezing the frontend API.
+
+## M2 targeted follow-up (supersedes earlier verification figures)
+See [M2 identity and safety](M2_IDENTITY_SAFETY.md). The M2 code now includes durable encrypted verification/reset jobs, database-backed per-identity throttles, sanitized private image handling, report evidence and moderation of messages/photos, current-password-protected account lifecycle, reactivation and paginated exports. All six migrations passed against PostgreSQL 16.16; **32 tests passed across five suites**. Reported statement/branch/line coverage 75.98% / 64.66% / 91.14%; production dependency audit returned zero known vulnerabilities. Live configured providers and coverage targets are still outstanding; the Phase 1 NO-GO remains.
