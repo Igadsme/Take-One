@@ -1,0 +1,19 @@
+# M5 — Communication
+
+## Contract and client behavior
+
+- Authenticated direct conversations require current accepted friendship; match chat requires an active, exact four-member match. Membership, account status and blocks are rechecked on HTTP operations, socket events and socket fanout.
+- Send text (up to 4,000 characters), an owned unused CHAT image ID, or both. Reuse the same clientId for a retry of the exact message; changing the content or reusing a deleted key is a conflict. The message and generic in-app notifications for other members are committed together. A retry does not create another message, notification or live event.
+- Each conversation has an integer sequence. New messages and deletion tombstones allocate a sequence atomically, including administrative content removal. Old message order and read timestamps are backfilled on upgrade. Tombstones never expose deleted text or media IDs. Author deletion queues private object removal; previously signed links may remain usable until expiration/object deletion.
+- GET /api/v1/conversations/:id/messages?before=<message UUID> returns up to 50 nondeleted messages in descending sequence order.
+- GET /api/v1/conversations/:id/sync?after=0 returns up to 50 ascending change records: sequence, kind (message or message_deleted), message, nextCursor, hasMore, lastSequence and current member receipts. Persist a contiguous cursor per conversation; page until hasMore is false. On reconnect subscribe first, page sync from the last persisted cursor and merge/deduplicate overlapping live messages by ID/sequence. A message may already be a tombstone when replayed. Refetch sync on sequence gaps, app resume or periodic refresh; this is authoritative even when a socket event is missed.
+- POST /api/v1/conversations/:id/read and /delivered accept {messageId} (legacy read without body marks the current conversation watermark). Member delivery/read watermarks are monotonic; read implies delivery. They are client acknowledgments, not proof that a human read the content. No receipt is inferred from socket transport alone.
+- POST /api/v1/conversations/:id/archive and /unarchive affect only the caller; reopening or a new message restores the conversation. DELETE /api/v1/conversations/:id/messages/:messageId is sender-only.
+- Socket /chat accepts subscribe, unsubscribe, send, typing ({conversationId,typing}), delivered and read ({conversationId,messageId}). Server emits message, message_deleted, receipt, typing. Typing is ephemeral, excludes the same account and expires after five seconds on the client. Moderation changes are durable in sync; immediate moderation fanout is not guaranteed.
+- Socket send/typing/account event quotas are persistent and shared across instances. Socket live delivery through Redis is best effort; persist message state in PostgreSQL and use sync for recovery. Events may arrive out of order. No raw chat text is included in push payloads. Live provider credentials and actual push are intentionally unconfigured.
+
+## Deployment and remaining gates
+
+Migration 20261225070000_communication is additive except cleanup of already-deleted attachments, and includes database receipt and sequence validation. Deploy in a coordinated migration/application rollout, not mixed old/new writer versions (old code cannot populate sequence). Back up first; new clients start sync at 0. Existing users' historical read timestamps are mapped to the nearest sequence. S3 cleanup relies on the existing retry/dead-letter worker. Redis is optional for single-instance development; test pipeline includes a Redis service and two independent Nest application instances, with TEST_REDIS_URL.
+
+Not production approval: live S3/push credentials, producer/consumer load, Redis failure/restart and multi-host resilience, periodic client sync, retention/legal review, complete abuse and coverage gates are still required.

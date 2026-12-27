@@ -7,11 +7,37 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum AccountStatus { ACTIVE SUSPENDED DEACTIVATED DELETED }
-enum FriendshipStatus { PENDING ACCEPTED DECLINED BLOCKED }
-enum DuoStatus { PENDING ACTIVE DISSOLVED }
-enum MatchProposalStatus { PENDING VOTING MATCHED DECLINED EXPIRED CANCELLED INVALIDATED }
-enum MatchVoteChoice { INTERESTED NOT_INTERESTED NOT_NOW }
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+  DELETED
+}
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  BLOCKED
+}
+enum DuoStatus {
+  PENDING
+  ACTIVE
+  DISSOLVED
+}
+enum MatchProposalStatus {
+  PENDING
+  VOTING
+  MATCHED
+  DECLINED
+  EXPIRED
+  CANCELLED
+  INVALIDATED
+}
+enum MatchVoteChoice {
+  INTERESTED
+  NOT_INTERESTED
+  NOT_NOW
+}
 
 model User {
   id              String @id @default(uuid()) @db.Uuid
@@ -22,6 +48,21 @@ model User {
   passwordHash    String
   status          AccountStatus @default(ACTIVE)
   emailVerifiedAt DateTime?
+  role            String @default("USER")
+  pushEnabled Boolean @default(false)
+  devices Device[]
+  activeDuoId     String? @db.Uuid
+  blocksSent      Block[] @relation("blocker")
+  blocksReceived  Block[] @relation("blocked")
+  tokens          AccountToken[]
+  notifications   Notification[]
+  memberships     ConversationMember[]
+  messages        Message[]
+  media           Media[]
+  activities      ActivityMember[]
+  memories        Memory[]
+  reports         Report[] @relation("reporter")
+  reported        Report[] @relation("reported")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   profile         UserProfile?
@@ -30,6 +71,7 @@ model User {
   sentFriendships Friendship[] @relation("friendshipSender")
   receivedFriendships Friendship[] @relation("friendshipReceiver")
   votes           MatchVote[]
+  matchParticipants MatchParticipant[]
 }
 
 model UserProfile {
@@ -41,6 +83,7 @@ model UserProfile {
   radiusKm    Int @default(25)
   isIncognito Boolean @default(false)
   visibility  String @default("friends_and_discovery")
+  photoKey    String?
   user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
@@ -54,6 +97,7 @@ model Session {
   revokedAt         DateTime?
   createdAt         DateTime @default(now())
   user             User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consumed RefreshReplay[]
   @@index([userId, revokedAt])
   @@index([familyId, revokedAt])
 }
@@ -78,9 +122,18 @@ model Duo {
   status      DuoStatus @default(PENDING)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+  pairKey     String?
+  inviteExpiresAt DateTime?
+  endedAt DateTime?
+  endReason String?
+  availableFrom DateTime?
+  availableUntil DateTime?
+  regionCode String?
+  interests String[] @default([])
   members     DuoMember[]
   proposalsA  MatchProposal[] @relation("proposalDuoA")
   proposalsB  MatchProposal[] @relation("proposalDuoB")
+  @@index([status, inviteExpiresAt])
 }
 
 model DuoMember {
@@ -88,10 +141,18 @@ model DuoMember {
   userId     String @db.Uuid
   acceptedAt DateTime?
   isPrimary  Boolean @default(false)
+  availableFrom DateTime?
+  availableUntil DateTime?
+  regionCode String?
+  cellLat Int?
+  cellLng Int?
   duo        Duo @relation(fields: [duoId], references: [id], onDelete: Cascade)
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@id([duoId, userId])
   @@index([userId, acceptedAt])
+  @@index([availableUntil])
+  @@index([regionCode, availableUntil])
+  @@index([cellLat, availableUntil])
 }
 
 model MatchProposal {
@@ -105,8 +166,21 @@ model MatchProposal {
   duoA        Duo @relation("proposalDuoA", fields: [duoAId], references: [id])
   duoB        Duo @relation("proposalDuoB", fields: [duoBId], references: [id])
   votes       MatchVote[]
-  @@unique([duoAId, duoBId, status])
+  participants MatchParticipant[]
+  match Match?
   @@index([status, expiresAt])
+  @@index([duoAId, duoBId, status, finalizedAt])
+  @@index([createdAt, id])
+}
+
+model MatchParticipant {
+  proposalId String @db.Uuid
+  userId String @db.Uuid
+  proposal MatchProposal @relation(fields:[proposalId], references:[id], onDelete:Cascade)
+  user User @relation(fields:[userId], references:[id], onDelete:Restrict)
+  votes MatchVote[]
+  @@id([proposalId,userId])
+  @@index([userId,proposalId])
 }
 
 model MatchVote {
@@ -116,11 +190,239 @@ model MatchVote {
   updatedAt  DateTime @updatedAt
   proposal   MatchProposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
   user       User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  participant MatchParticipant @relation(fields:[proposalId,userId],references:[proposalId,userId],onDelete:Restrict)
   @@id([proposalId, userId])
 }
 
 model Match {
   id         String @id @default(uuid()) @db.Uuid
   proposalId String @unique @db.Uuid
+  pairKey String
   createdAt  DateTime @default(now())
+  endedAt DateTime?
+  proposal MatchProposal @relation(fields: [proposalId], references: [id])
+  conversation Conversation?
+}
+
+model Block {
+  blockerId String @db.Uuid
+  blockedId String @db.Uuid
+  createdAt DateTime @default(now())
+  blocker User @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+}
+model AccountToken {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  purpose String
+  digest String @unique
+  expiresAt DateTime
+  usedAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, purpose])
+}
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  kind String
+  payload Json
+  dedupeKey String? @unique
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@index([userId,readAt])
+}
+model Conversation {
+  id String @id @default(uuid()) @db.Uuid
+  kind String
+  directKey String? @unique
+  matchId String? @unique @db.Uuid
+  match Match? @relation(fields: [matchId], references: [id])
+  createdAt DateTime @default(now())
+  members ConversationMember[]
+  messages Message[]
+  lastSequence Int @default(0)
+}
+model ConversationMember {
+  conversationId String @db.Uuid
+  userId String @db.Uuid
+  readAt DateTime?
+  readSequence Int @default(0)
+  deliveredSequence Int @default(0)
+  archivedAt DateTime?
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([conversationId,userId])
+  @@index([userId])
+}
+model Message {
+  id String @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  senderId String @db.Uuid
+  clientId String
+  sequence Int
+  deletedSequence Int?
+  text String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  mediaId String? @unique @db.Uuid
+  media Media? @relation(fields:[mediaId], references:[id])
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender User @relation(fields: [senderId], references: [id], onDelete: Restrict)
+  @@unique([conversationId,senderId,clientId])
+  @@unique([conversationId,sequence])
+  @@index([conversationId,deletedSequence])
+  @@index([conversationId,createdAt,id])
+}
+model Activity {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  mode String
+  sourceDuoId String? @db.Uuid
+  targetDuoId String? @db.Uuid
+  pairKey String?
+  title String
+  status String @default("PENDING")
+  scheduledAt DateTime?
+  revision Int @default(1)
+  completedAt DateTime?
+  expiresAt DateTime
+  place String?
+  createdAt DateTime @default(now())
+  members ActivityMember[]
+  polls Poll[]
+  tasks ActivityTask[]
+  memories Memory[]
+  @@index([status,expiresAt])
+  @@index([pairKey,createdAt])
+  @@index([sourceDuoId,status])
+  @@index([targetDuoId,status])
+}
+model ActivityMember {
+  activityId String @db.Uuid
+  userId String @db.Uuid
+  role String @default("PARTICIPANT")
+  response String @default("PENDING")
+  feedback String?
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([activityId,userId])
+  @@index([userId])
+}
+model Poll {
+  id String @id @default(uuid()) @db.Uuid
+  activityId String @db.Uuid
+  question String
+  options String[]
+  closedAt DateTime?
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+  @@index([activityId])
+}
+model PollVote {
+  pollId String @db.Uuid
+  userId String @db.Uuid
+  choice Int
+  poll Poll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  @@id([pollId,userId])
+}
+model ActivityTask {
+  id String @id @default(uuid()) @db.Uuid
+  activityId String @db.Uuid
+  assigneeId String @db.Uuid
+  title String
+  completedAt DateTime?
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  @@index([activityId])
+  @@index([assigneeId])
+}
+model Memory {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  activityId String @db.Uuid
+  note String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  activity Activity @relation(fields:[activityId], references:[id], onDelete:Cascade)
+  @@unique([userId,activityId])
+  @@index([userId,createdAt])
+}
+model Report {
+  id String @id @default(uuid()) @db.Uuid
+  reporterId String @db.Uuid
+  targetId String @db.Uuid
+  reason String
+  subjectKind String @default("USER")
+  subjectId String? @db.Uuid
+  resolution String?
+  resolvedAt DateTime?
+  status String @default("OPEN")
+  createdAt DateTime @default(now())
+  reporter User @relation("reporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  target User @relation("reported", fields: [targetId], references: [id], onDelete: Restrict)
+  @@index([status,createdAt])
+}
+model AuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String @db.Uuid
+  action String
+  targetId String @db.Uuid
+  createdAt DateTime @default(now())
+  @@index([createdAt,id])
+}
+model Job {
+  id String @id @default(uuid()) @db.Uuid
+  kind String
+  payload Json
+  state String @default("PENDING")
+  runAt DateTime @default(now())
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  dedupeKey String? @unique
+  updatedAt DateTime @default(now()) @updatedAt
+  @@index([state,runAt])
+  @@index([state,updatedAt])
+}
+
+model Media {
+  id String @id @default(uuid()) @db.Uuid
+  ownerId String @db.Uuid
+  key String @unique
+  mime String
+  purpose String @default("CHAT")
+  size Int
+  createdAt DateTime @default(now())
+  owner User @relation(fields:[ownerId],references:[id],onDelete:Restrict)
+  message Message?
+  @@index([ownerId])
+  @@index([purpose,createdAt])
+}
+
+model Device {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  token String @unique
+  platform String
+  createdAt DateTime @default(now())
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([userId])
+}
+
+model RefreshReplay {
+  digest String @id
+  sessionId String @db.Uuid
+  consumedAt DateTime @default(now())
+  session Session @relation(fields:[sessionId],references:[id],onDelete:Cascade)
+  @@index([sessionId])
+}
+
+model IdentityThrottle {
+  key String @id
+  attempts Int @default(1)
+  expiresAt DateTime
+  @@index([expiresAt])
 }

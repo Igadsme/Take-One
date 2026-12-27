@@ -4,31 +4,53 @@
   "private": true,
   "description": "Backend API for TAKE ONE",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.cjs",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
-    "lint": "eslint . --ext .ts",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "test:integration": "node scripts/require-test-db.cjs && jest --runInBand integration.spec.ts",
+    "check": "npm run db:generate && npm run typecheck && npm run lint && npm test && npm run build",
+    "db:deploy": "prisma migrate deploy",
+    "test:m2": "node scripts/require-test-db.cjs && jest --runInBand test/m2.integration.spec.ts test/m2.security.spec.ts",
+    "test:m3": "node scripts/require-test-db.cjs && jest --runInBand test/m3.integration.spec.ts test/m3.location.spec.ts",
+    "test:m4": "node scripts/require-test-db.cjs && jest --runInBand test/m4.integration.spec.ts test/m4.cursor.spec.ts",
+    "test:m5": "node scripts/require-test-db.cjs && jest --runInBand test/m5.integration.spec.ts",
+    "test:m6": "node scripts/require-test-db.cjs && jest --runInBand test/m6.integration.spec.ts",
+    "openapi:generate": "npm run build && node dist/export-openapi.js",
+    "test:m7": "node scripts/require-test-db.cjs && jest --runInBand test/m7.integration.spec.ts",
+    "test:m8": "node scripts/require-test-db.cjs && jest --runInBand test/m8.integration.spec.ts",
+    "test:m9": "node scripts/require-test-db.cjs && jest --runInBand test/m9.integration.spec.ts test/m9.security.spec.ts test/m9.regression.spec.ts test/m9.worker.spec.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0",
     "@nestjs/common": "^11.0.11",
     "@nestjs/core": "^11.0.11",
     "@nestjs/platform-express": "^11.0.11",
+    "@nestjs/platform-socket.io": "^11.2.15",
+    "@nestjs/swagger": "^11.4.8",
+    "@nestjs/throttler": "^6.8.0",
+    "@nestjs/websockets": "^11.2.15",
     "@prisma/client": "^6.7.0",
+    "@socket.io/redis-adapter": "^8.3.0",
     "@types/jsonwebtoken": "^9.0.10",
     "argon2": "^0.41.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
+    "redis": "^5.12.5",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
-    "zod": "^3.25.20"
+    "sharp": "^0.35.6",
+    "socket.io": "^4.8.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.1",
@@ -37,8 +59,16 @@
     "eslint": "^9.27.0",
     "jest": "^29.7.0",
     "prisma": "^6.7.0",
+    "socket.io-client": "^4.8.4",
     "ts-jest": "^29.3.2",
     "tsx": "^4.19.4",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.77.0"
+  },
+  "overrides": {
+    "@prisma/config": {
+      "deepmerge-ts": "8.0.3",
+      "effect": "3.22.6"
+    }
   }
 }

@@ -1,0 +1,17 @@
+# M8 — Progression and operations
+
+## Private progression
+- GET /api/v1/progression/me returns total completed and per-mode counts plus deterministic, non-monetary milestones: FIRST_MISSION, TEN_MISSIONS, FIRST_WINGMAN, FIRST_SETUP, FIRST_TWO_MAN, FIRST_PLOT_TWIST and ALL_MODES. Counts reflect participation recorded by the app, not verified attendance. No public leaderboard.
+- GET /api/v1/memories?after=<UUID> lists the caller's private notes, 50 per page. PUT /api/v1/memories/activities/:activityId {note} upserts a private note (1–2,000 chars) only for a completed accepted activity; DELETE /api/v1/memories/:id is owner-only. No other participant sees the note. An existing note remains private even after blocking; deleting the account erases it.
+- Account export adds memories, conversation receipts, assigned tasks, own activity data and device metadata; no raw device tokens, hashes, access tokens or others' private notes. Offset pagination is per category and not a frozen snapshot. Account erasure includes private memories. Legal retention policy and any regulatory data export requirements require separate review.
+
+## Notifications and operations
+- GET /api/v1/notifications/page?after=<owned notification UUID>, POST /api/v1/notifications/read-all; list/unread/read paths remain. Notification dedupe keys are not serialized to the client.
+- GET /api/v1/reports/me returns the caller's own report status, not moderation evidence or identities of other reporters.
+- GET /api/v1/admin/metrics returns aggregate account/activity/proposal/job counts, open report count, overdue job count and oldest due-job age. No content, locations or personal identifiers in metrics.
+- GET /api/v1/admin/jobs/dead?after=<UUID> shows redacted dead-letter metadata, not payloads. POST /api/v1/admin/jobs/:id/retry requeues only DEAD PUSH or DELETE_MEDIA jobs, with an audit event. ACCOUNT_EMAIL cannot replay erased encrypted payload; request a new verification/reset instead. GET /api/v1/admin/audit?after=<UUID> is admin-only.
+- Workers claim up to ten jobs per poll, one at a time; each claim has a 60-second lease, bounded five attempts and exponential retry. Expired exhausted leases dead-letter and scrub email payload. Completion updates match attempt and lease to prevent stale worker updates. Providers must honor idempotency keys; exactly-once delivery across external providers is not claimed.
+- Create a delayed orphan cleanup reservation before uploading to object storage. Successful DB commit marks it complete; crash or failed compensation leaves cleanup queued. The daily-age sweep retires up to 100 unattached CHAT media records older than 24 hours on each pass. Attached or fresh media are not removed. A cleanup worker never deletes a key still represented by a media row. Pre-M8 storage-only orphans need a separate inventory reconcile; bucket lifecycle and legal holds must be reviewed.
+- Technical housekeeping: expired sessions older than 30 days, DONE jobs older than 30 days, expired verification tokens and identity-rate-limit buckets. Keep DEAD jobs until operational review. Chat, private memories, report/audit evidence are not purged on an arbitrary timer.
+
+Migration 20261225100000_progression_operations adds memory ownership uniqueness, notification dedupe keys, queue update timestamps and indexes. Existing data remain intact. Privileged endpoints require an active ADMIN role, not client-supplied role. No real provider configuration or production rollout.

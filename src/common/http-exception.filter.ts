@@ -8,9 +8,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const request = host.switchToHttp().getRequest<Request>();
     const status = error instanceof HttpException ? error.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
     const body = error instanceof HttpException ? error.getResponse() : undefined;
-    response.status(status).json({
+    response.status(status).type('application/problem+json').json({
       type: 'about:blank', title: status >= 500 ? 'Internal Server Error' : 'Request Error', status,
-      detail: typeof body === 'string' ? body : undefined, instance: request.url,
+      detail: status<500&&typeof body === 'string' ? body : undefined, instance: request.path,
       code: status >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_INVALID'
     });
   }
