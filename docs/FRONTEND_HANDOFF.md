@@ -31,3 +31,9 @@ M4 API update: see [M4 discovery and matching](M4_DISCOVERY_MATCHING.md). Discov
 M5 API update: see [communication](M5_COMMUNICATION.md) for sequence-based sync, explicit receipts, archive/unarchive, typing and deletion events. Subscribe then synchronize on reconnect, persist contiguous sync cursor, deduplicate by ID/sequence, apply tombstones and replace receipt state from sync. Live events are best-effort, not authoritative.
 
 M6 API update: see [social modes](M6_SOCIAL_MODES.md) for explicit mode roles, independent consent, Setup/Plot Twist reveal rules and dedicated Emergency duo discovery/create endpoints. Do not send arbitrary Emergency participant lists or show a private venue before all participants consent. Live pre-M6 specialized invitations are cancelled by the migration; present reinvitation rather than automatically restoring consent.
+
+M7: see [Mission Control](M7_MISSION_CONTROL.md). Send the current revision when accepting scheduled missions or any rescheduled invitation. Present schedule/venue to the mission invitee before consent. Use aggregate poll counts/ownChoice rather than individual vote rows. Refresh after reconsent, close, expiry or 409; display ownFeedback only. Mission reminders are server-scheduled.
+
+M8: see [progression and operations](M8_PROGRESSION_OPERATIONS.md). Private memories are own-account only, use PUT by completed activity and DELETE by memory ID. Progression counts by mode and deterministic badges; no global leaderboard. Admin metrics/job recovery/audit routes require an active admin. Notification page cursor belongs to caller; read-all updates only own rows.
+
+M9: see [release hardening](M9_RELEASE_HARDENING.md). Generate the complete HTTP route inventory and request metadata with `npm run openapi:generate`; validated JSON is available as CI artifact. Response extraction is best-effort for dynamic data, Socket.IO is described separately. Do not rely on developer docs routes in production.

@@ -9,7 +9,12 @@ export async function atomic<T>(db: PrismaService, fn: (tx: DB) => Promise<T>): 
     try { return await db.$transaction(fn, { isolationLevel: 'Serializable' }); }
     catch (e) {
       const code = (e as { code?: string }).code;
-      if (code === 'P2034' && attempt < 3) continue;
+      if (code === 'P2034' && attempt < 6) {
+        // Serializable conflicts can affect independent rows through predicate locks.
+        // Bounded jitter avoids immediate retry storms; non-retryable constraints still fail closed.
+        await new Promise<void>(resolve=>setTimeout(resolve,Math.min(160,5*2**attempt)+Math.floor(Math.random()*20)));
+        continue;
+      }
       if (code === 'P2002' || code === 'P2034') throw new ConflictException('Concurrent or duplicate operation; retry');
       throw e;
     }
@@ -57,8 +62,8 @@ export async function invalidateDuos(tx: DB, ids: string[], reason:DuoEndReason=
   await tx.activity.updateMany({where:{mode:'EMERGENCY_TWO_MAN',status:'ACTIVE',OR:[{sourceDuoId:{in:ids}},{targetDuoId:{in:ids}}]},data:{status:'CANCELLED'}});
   await tx.match.updateMany({where:{endedAt:null,proposal:{OR:[{duoAId:{in:ids}},{duoBId:{in:ids}}]}},data:{endedAt:now}});
 }
-export async function notify(db: DB, userId: string, kind: string, payload: Prisma.InputJsonValue) {
-  const row=await db.notification.create({data:{userId,kind,payload}});
-  if(process.env.PUSH_WEBHOOK_URL) await db.job.create({data:{kind:'PUSH',runAt:new Date(),payload:{notificationId:row.id},dedupeKey:'push:'+row.id}});
+export async function notify(db: DB, userId: string, kind: string, payload: Prisma.InputJsonValue, dedupeKey?:string) {
+  const row=dedupeKey?await db.notification.upsert({where:{dedupeKey},create:{userId,kind,payload,dedupeKey},update:{}}):await db.notification.create({data:{userId,kind,payload}});
+  if(process.env.PUSH_WEBHOOK_URL) await db.job.upsert({where:{dedupeKey:'push:'+row.id},create:{kind:'PUSH',runAt:new Date(),payload:{notificationId:row.id},dedupeKey:'push:'+row.id},update:{}});
   return row;
 }

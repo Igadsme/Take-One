@@ -1,3 +1,4 @@
+import {ApiBearerAuth} from '@nestjs/swagger';
 import { Body, Controller, Headers, Post, Req, UseGuards } from '@nestjs/common';
 import { IsEmail, IsISO8601, IsOptional, IsString, MinLength, MaxLength, Matches, IsUUID } from 'class-validator';
 import { Throttle } from '@nestjs/throttler';
@@ -14,8 +15,10 @@ export class AuthController {
   @Post('login') login(@Body() dto: LoginDto) { return this.auth.login(dto.email, dto.password, dto.deviceName); }
   @Post('reactivate') reactivate(@Body() dto: LoginDto) {return this.auth.reactivate(dto.email,dto.password);}
   @Post('refresh') refresh(@Body() dto: RefreshDto) { return this.auth.refresh(dto.refreshToken, dto.sessionId); }
-  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+@UseGuards(AuthGuard)
   @Post('logout') logout(@Req() request: { user: { userId: string; sessionId: string } }, @Headers('x-session-id') selected?: string) { return this.auth.logout(request.user.userId, selected || request.user.sessionId); }
-  @UseGuards(AuthGuard)
+  @ApiBearerAuth()
+@UseGuards(AuthGuard)
   @Post('logout-all') logoutAll(@Req() request: { user: { userId: string } }) { return this.auth.logoutAll(request.user.userId); }
 }

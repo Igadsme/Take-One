@@ -87,6 +87,7 @@ export class SafetyService {
    await tx.matchVote.deleteMany({where:{userId:actor}});
    await tx.pollVote.deleteMany({where:{userId:actor}});
    await tx.activityMember.updateMany({where:{userId:actor},data:{feedback:null}});
+   await tx.memory.deleteMany({where:{userId:actor}});
    await tx.activityTask.deleteMany({where:{assigneeId:actor}});
    await tx.activity.updateMany({where:{ownerId:actor},data:{title:'Deleted activity',place:null,scheduledAt:null}});
    await tx.duoMember.updateMany({where:{userId:actor},data:CLEAR_AVAILABILITY});
@@ -111,10 +112,17 @@ export class SafetyService {
    notifications:await this.db.notification.findMany({where:{userId:actor},select:{id:true,kind:true,payload:true,createdAt:true,readAt:true},orderBy:{id:'asc'},...page}),
    pollVotes:await this.db.pollVote.findMany({where:{userId:actor},orderBy:{pollId:'asc'},...page}),
    media:await this.db.media.findMany({where:{ownerId:actor},select:{id:true,mime:true,size:true,purpose:true,createdAt:true},orderBy:{id:'asc'},...page}),
+   memories:await this.db.memory.findMany({where:{userId:actor},orderBy:{id:'asc'},...page}),
+   conversationMemberships:await this.db.conversationMember.findMany({where:{userId:actor},orderBy:{conversationId:'asc'},...page}),
+   tasks:await this.db.activityTask.findMany({where:{assigneeId:actor},orderBy:{id:'asc'},...page}),
+   devices:await this.db.device.findMany({where:{userId:actor},select:{id:true,platform:true,createdAt:true},orderBy:{id:'asc'},...page}),
+   ownedActivities:await this.db.activity.findMany({where:{ownerId:actor},select:{id:true,mode:true,title:true,status:true,scheduledAt:true,place:true,createdAt:true,completedAt:true,revision:true},orderBy:{id:'asc'},...page}),
    sessions:await this.db.session.findMany({where:{userId:actor},select:{id:true,deviceName:true,createdAt:true,expiresAt:true,revokedAt:true},orderBy:{id:'asc'},...page}),
   };
-  return {user,...Object.fromEntries(Object.entries(data).map(([k,v])=>[k,v.slice(0,limit)])),nextOffset:Object.values(data).some(rows=>rows.length>limit)?offset+limit:null};
+  const paged=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,v.slice(0,limit)])) as {[K in keyof typeof data]:(typeof data)[K]};
+  return {user,...paged,nextOffset:Object.values(data).some(rows=>rows.length>limit)?offset+limit:null};
  }
+ async myReports(actor:string){return this.db.report.findMany({where:{reporterId:actor},select:{id:true,status:true,subjectKind:true,createdAt:true,resolvedAt:true},orderBy:{createdAt:'desc'},take:100});}
  private async admin(tx:DB,id:string){if(!await tx.user.findFirst({where:{id,role:'ADMIN',status:'ACTIVE'},select:{id:true}}))throw new ForbiddenException();}
  async reports(actor:string){await this.admin(this.db,actor);return this.db.report.findMany({where:{status:'OPEN'},orderBy:{createdAt:'asc'},take:100});}
  async reportDetail(actor:string,id:string){

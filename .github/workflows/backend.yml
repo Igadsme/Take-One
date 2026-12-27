@@ -29,6 +29,9 @@ jobs:
       DATABASE_URL: postgresql://takeone:localtest@127.0.0.1:5432/takeone_test
       TEST_DATABASE_URL: postgresql://takeone:localtest@127.0.0.1:5432/takeone_test
       JWT_SECRET: test-only-ci-secret-not-for-production
+      TEST_S3_ENDPOINT: http://127.0.0.1:9000
+      TEST_S3_ACCESS_KEY: takeone-ci
+      TEST_S3_SECRET_KEY: takeone-ci-synthetic-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,6 +43,22 @@ jobs:
       - run: npm run db:deploy
       - run: npm run typecheck
       - run: npm run lint
+      - name: Start isolated S3-compatible test service
+        run: |
+          docker run --rm -d --name take-one-minio -p 127.0.0.1:9000:9000 -e MINIO_ROOT_USER="$TEST_S3_ACCESS_KEY" -e MINIO_ROOT_PASSWORD="$TEST_S3_SECRET_KEY" minio/minio:RELEASE.2025-04-22T22-12-26Z server /data
+          for i in $(seq 1 30); do if curl -fsS "$TEST_S3_ENDPOINT/minio/health/live"; then break; fi; sleep 2; done
+          curl -fsS "$TEST_S3_ENDPOINT/minio/health/live"
       - run: npm test -- --coverage
-      - run: npm run build
+      - run: node scripts/verify-coverage.cjs
+      - run: npm run openapi:generate
+      - run: node scripts/verify-openapi.cjs
+      - run: bash scripts/ci-backup-restore.sh "${{ job.services.postgres.id }}"
+      - run: bash scripts/ci-image-smoke.sh "${{ job.services.postgres.id }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: take-one-openapi
+          path: dist/openapi.json
       - run: npm audit --omit=dev --audit-level=high
+      - name: Stop isolated S3 service
+        if: always()
+        run: docker stop take-one-minio || true

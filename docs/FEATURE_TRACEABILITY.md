@@ -25,3 +25,9 @@ See [M3 Duo and availability](M3_DUO_AVAILABILITY.md) for invitation authorizati
 
 ## M4 follow-up evidence
 See [M4 discovery and matching](M4_DISCOVERY_MATCHING.md) for database-backed eligibility, globally ranked explainable discovery and signed cursors, four-person participant snapshots, private consent and idempotent finalization/closure, enforced match conversation membership, anti-spam cooldown and concurrency tests. New tests: `test/m4.integration.spec.ts` and `test/m4.cursor.spec.ts`.
+
+## M5–M9 follow-up evidence
+- [M5 communication](M5_COMMUNICATION.md), [M6 modes](M6_SOCIAL_MODES.md): local tested; subsequent M5/M6 remote Redis CI passed.
+- [M7 Mission Control](M7_MISSION_CONTROL.md): schedule revision, queue and dedupe, expired/stale reminder guards, member consent, poll/task/debrief/calendar. Tests: m7.integration.
+- [M8 progression/operations](M8_PROGRESSION_OPERATIONS.md): private memories/rewards, paged notifications, admin metrics/retry/audit, media cleanup and expanded export/erasure. Tests: m8.integration.
+- [M9 release hardening](M9_RELEASE_HARDENING.md): configuration, health, redaction, OpenAPI, bounded contention load, recovery tests, strict coverage and CI gates. Tests: m9.integration, m9.security, m9.regression, m9.worker. CI configured for real isolated Redis/MinIO, backup/restore, production image smoke; remote result and real staging gates remain separate.

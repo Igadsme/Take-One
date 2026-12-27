@@ -1,3 +1,4 @@
+import {ApiBearerAuth} from '@nestjs/swagger';
 import {Body,Controller,Delete,Get,Param,ParseIntPipe,ParseUUIDPipe,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {IsString,IsUUID,IsOptional,MaxLength,MinLength} from 'class-validator';
 import {AuthGuard} from '../auth/auth.guard';
@@ -6,6 +7,7 @@ type R={user:{userId:string}};
 class OpenDto{@IsUUID()targetId!:string;}
 class ReceiptDto{@IsOptional()@IsUUID()messageId?:string;}
 class MessageDto{@IsString()@MinLength(1)@MaxLength(100)clientId!:string;@IsString()@MaxLength(4000)text!:string;@IsOptional()@IsUUID()mediaId?:string;}
+@ApiBearerAuth()
 @UseGuards(AuthGuard)
 @Controller('api/v1/conversations')
 export class ChatController {

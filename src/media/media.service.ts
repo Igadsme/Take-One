@@ -37,8 +37,9 @@ export class MediaService{
  }
  async upload(ownerId:string,file:{buffer:Buffer;size:number}|undefined,profile:boolean){
   const buffer=await sanitizeImage(file),mime='image/webp';
-  const {bucket,client}=this.options();const key='private/'+randomUUID();
+  const {bucket,client}=this.options();const key='private/'+randomUUID(),dedupeKey='orphan:'+key;
   try{
+  await this.db.job.create({data:{kind:'DELETE_MEDIA',runAt:new Date(Date.now()+86400000),payload:{key},dedupeKey}});
   await client.send(new PutObjectCommand({Bucket:bucket,Key:key,Body:buffer,ContentType:mime,ContentDisposition:'attachment',CacheControl:'private, no-store'}),{abortSignal:AbortSignal.timeout(20000)});
   try{
    const record=await atomic(this.db,async tx=>{
@@ -50,11 +51,12 @@ export class MediaService{
      if(oldKey){const old=await tx.media.findUnique({where:{key:oldKey}});if(old&&old.ownerId===ownerId&&old.purpose==='PROFILE')await deleteMedia(tx,old.id);}
      await tx.userProfile.update({where:{userId:ownerId},data:{photoKey:key}});
     }
+    await tx.job.update({where:{dedupeKey},data:{state:'DONE',lockedUntil:null}});
     return {id:media.id,mime:media.mime,size:media.size};
    });return record;
   }catch(e){
    // Persist a cleanup job if compensation is impossible in the object store.
-   try{await client.send(new DeleteObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(10000)});}catch{await this.db.job.upsert({where:{dedupeKey:'orphan:'+key},create:{kind:'DELETE_MEDIA',runAt:new Date(),payload:{key},dedupeKey:'orphan:'+key},update:{}});}
+   try{await client.send(new DeleteObjectCommand({Bucket:bucket,Key:key}),{abortSignal:AbortSignal.timeout(10000)});await this.db.job.update({where:{dedupeKey},data:{state:'DONE'}});}catch{await this.db.job.updateMany({where:{dedupeKey,state:'PENDING'},data:{runAt:new Date()}});}
    throw e;
   }
   }finally{client.destroy();}

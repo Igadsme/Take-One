@@ -1,0 +1,21 @@
+# M9 — Release hardening and acceptance
+
+## Implemented gates
+
+- Production bootstrap fails closed without a non-placeholder JWT secret, usable Redis URL, S3 bucket/region, HTTPS email and push webhook configuration, bearer secrets and encryption key. The optional custom S3 endpoint must use HTTPS in production. Development/test can use isolated local stubs. No secrets are emitted by startup failure. Deploy with TLS, private authenticated Redis and a private S3 bucket; use a proper secret manager and least-privilege provider identities.
+- Health is liveness only; readiness checks PostgreSQL and configured Redis. Health/readiness exempt HTTP throttling. Problem details use application/problem+json; unexpected errors redact details and query strings. HTTP responses get no-store and a server-generated request ID. Authentication, account quotas, transactional authorization and bounded jittered serializable retries protect high-contention operations.
+- Production container runs non-root and has a readiness health check. Development OpenAPI is disabled in production.
+- Build generates Nest Swagger request DTO metadata using the installed compiler plugin and TypeScript-inferred successful response schemas. `npm run openapi:generate` exports `dist/openapi.json`; `node scripts/verify-openapi.cjs` verifies endpoints, selected request constraints/auth/multipart and schema references. The contract contains all HTTP routes; dynamic/recursive JSON properties are best-effort and can be unconstrained. Socket.IO is documented separately. Generated schemas should still receive frontend round-trip contract review.
+- CI uses PostgreSQL 16, Redis 7 and isolated MinIO, runs tests and coverage, checks build, schema, dependency audit, backup/restore smoke and production image launch. Container smoke uses synthetic configuration on an empty test database, verifies readiness and disabled docs; it does not send live email or push. CI exports the OpenAPI JSON artifact.
+- Synthetic concurrency test uses eight independent direct threads and 48 ordered messages with checked sequence/recovery; this is not a production capacity test. Real multi-host failover, large-population discovery/performance, security red-team and provider SLA validation remain staging gates.
+
+## Release runbook
+
+1. Require successful GitHub Actions, review migration SQL, and verify the release commit/tree. Do not deploy from a dirty branch or use Prisma reset.
+2. Configure private provider endpoints and secrets; ensure encrypted transport, backup access, least-privilege roles, domain/TLS and alerts. Validate email verification/reset and device push using consented staging accounts; verify S3 private signed upload/download/delete and Redis cross-instance recovery.
+3. Test backup restore to a separate isolated database. `scripts/ci-backup-restore.sh` performs an archive dump, full restore, checks selected counts and required triggers on CI data. For real staging/prod use documented encrypted storage, point-in-time recovery, restore drill, recovery-time/recovery-point objectives and rehearsed rollback. Never overwrite production from a smoke test.
+4. Apply `prisma migrate deploy` against the authorized database in a coordinated rollout. Never run mixed incompatible application versions during schema upgrades (M5 ordered messages particularly). M7/M8 are additive with reminder backfill, no old mission completion timestamp invented. M6 upgrade previously cancelled open incompatible specialized invitations.
+5. Run image startup and liveness/readiness; deploy behind trusted TLS reverse proxy. Rate limits are account-level DB-backed on critical paths plus per-instance HTTP/IP throttles; stage test real proxy headers and multi-replica limits. Set appropriate resource budgets and alert on dead jobs, overdue jobs, status/readiness, queue latency and operational failures.
+6. Review app UX, consent/privacy, mobile notification permissions and recovery, legal obligations (including retention), incident escalation, security findings, backup/restore and load SLOs. Do not merge or deploy until accountable human review approves.
+
+No actual infrastructure, credentials, production-scale SLA, or formal security/retention certification is implied by these checks.

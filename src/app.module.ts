@@ -24,10 +24,15 @@ import {OperationsService} from './operations/operations.service';
 import {MediaController} from './media/media.controller';
 import {MediaService} from './media/media.service';
 import {JobService} from './operations/job.service';
+import {AdminController} from './operations/admin.controller';
+import {AdminService} from './operations/admin.service';
+import {ProgressionController} from './operations/progression.controller';
+import {ProgressionService} from './operations/progression.service';
+import {RuntimeState} from './runtime-state';
 import {HttpThrottlerGuard} from './common/http-throttler.guard';
 @Module({
  imports:[ThrottlerModule.forRoot([{ttl:60000,limit:120}])],
- controllers:[HealthController,AuthController,SocialController,AccountController,SafetyController,MatchingController,ChatController,ActivityController,OperationsController,MediaController],
- providers:[PrismaService,AuthService,AuthGuard,SocialService,AccountService,SafetyService,MatchingService,ChatService,ChatGateway,ActivityService,OperationsService,JobService,MediaService,{provide:APP_GUARD,useClass:HttpThrottlerGuard}]
+ controllers:[HealthController,AuthController,SocialController,AccountController,SafetyController,MatchingController,ChatController,ActivityController,OperationsController,MediaController,AdminController,ProgressionController],
+ providers:[PrismaService,AuthService,AuthGuard,SocialService,AccountService,SafetyService,MatchingService,ChatService,ChatGateway,ActivityService,OperationsService,JobService,MediaService,AdminService,ProgressionService,RuntimeState,{provide:APP_GUARD,useClass:HttpThrottlerGuard}]
 })
 export class AppModule {}

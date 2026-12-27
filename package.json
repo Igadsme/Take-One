@@ -4,7 +4,7 @@
   "private": true,
   "description": "Backend API for TAKE ONE",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build.cjs",
     "dev": "tsx watch src/main.ts",
     "start": "node dist/main.js",
     "lint": "eslint .",
@@ -21,7 +21,11 @@
     "test:m3": "node scripts/require-test-db.cjs && jest --runInBand test/m3.integration.spec.ts test/m3.location.spec.ts",
     "test:m4": "node scripts/require-test-db.cjs && jest --runInBand test/m4.integration.spec.ts test/m4.cursor.spec.ts",
     "test:m5": "node scripts/require-test-db.cjs && jest --runInBand test/m5.integration.spec.ts",
-    "test:m6": "node scripts/require-test-db.cjs && jest --runInBand test/m6.integration.spec.ts"
+    "test:m6": "node scripts/require-test-db.cjs && jest --runInBand test/m6.integration.spec.ts",
+    "openapi:generate": "npm run build && node dist/export-openapi.js",
+    "test:m7": "node scripts/require-test-db.cjs && jest --runInBand test/m7.integration.spec.ts",
+    "test:m8": "node scripts/require-test-db.cjs && jest --runInBand test/m8.integration.spec.ts",
+    "test:m9": "node scripts/require-test-db.cjs && jest --runInBand test/m9.integration.spec.ts test/m9.security.spec.ts test/m9.regression.spec.ts test/m9.worker.spec.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",

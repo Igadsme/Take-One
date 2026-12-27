@@ -1,3 +1,4 @@
+import {ApiBearerAuth} from '@nestjs/swagger';
 import {Body,Controller,Get,Param,Post,Query,Req,UseGuards,ParseUUIDPipe,ParseIntPipe} from '@nestjs/common';
 import {IsEnum,IsUUID} from 'class-validator';
 import {MatchVoteChoice} from '@prisma/client';
@@ -7,6 +8,7 @@ type ReqUser={user:{userId:string}};
 class ProposalDto {@IsUUID() duoId!:string;@IsUUID() targetId!:string;}
 class VoteDto {@IsEnum(MatchVoteChoice) choice!:MatchVoteChoice;}
 @Controller('api/v1')
+@ApiBearerAuth()
 @UseGuards(AuthGuard)
 export class MatchingController {
  constructor(private readonly service:MatchingService){}

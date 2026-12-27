@@ -1,3 +1,4 @@
+import {ApiBearerAuth} from '@nestjs/swagger';
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ArrayMaxSize, ValidateIf, IsIn, Max, IsISO8601, Matches, IsArray, IsBoolean, IsInt, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
 import { AuthGuard } from '../auth/auth.guard';
@@ -26,6 +27,7 @@ class DuoUpdateDto {
  @ValidateIf((_,v)=>v!==undefined) @IsString() @MaxLength(500) description?:string;
  @ValidateIf((_,v)=>v!==undefined) @IsArray() @ArrayMaxSize(20) @IsString({each:true}) @MaxLength(60,{each:true}) interests?:string[];
 }
+@ApiBearerAuth()
 @UseGuards(AuthGuard)
 @Controller('api/v1')
 export class SocialController {

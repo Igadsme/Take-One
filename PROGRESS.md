@@ -26,3 +26,9 @@ Implemented and tested invitation roles and terminal reasons, expiry, active sel
 
 ## 2026-12-26 — M4 targeted follow-up
 Global discovery rank and signed pagination, shared hard eligibility, four-person snapshot/private voting, match/chat integrity, expiry and member-only unmatch, cooldown and account quota controls implemented. PostgreSQL 16.16 fresh eight-migration pass plus populated M3 upgrade; 72/72 tests (nine suites), 82.23% statements, 76.16% branches, 94.05% lines; production dependency audit zero known vulnerabilities. Build/lint/typecheck passed. M3 push CI previously passed. See docs/M4_DISCOVERY_MATCHING.md. GO to continue M5 development; production NO-GO remains.
+
+## 2026-12-26 — M5/M6 follow-up
+Ordered chat sync, deletion tombstones, receipts, typing, idempotent notifications, role-specific social modes and eligible emergency duo discovery. 82 local tests passed, one Redis-only skip; ten migrations and populated upgrade passed. Subsequent GitHub Actions including the Redis two-instance test passed. See M5 and M6 documentation.
+
+## 2026-12-26 — M7–M9 follow-up
+Implemented versioned mission consent/reminders and coordination, private memories/rewards, redacted operational tooling and housekeeping, production startup/readiness, generated OpenAPI and strict verification gates. Twelve PostgreSQL 16.16 migrations and populated M6 upgrade passed. 120 local tests passed across 17 suites (full regression plus supplemental authorization/worker checks), two provider-only skips. Combined coverage 89.03% statements, 85.04% branches, 97.73% lines; four critical services exceed 95% statements. The synthetic 48-message/8-thread workload passed following contention retry remediation. All backend implementation milestones are present; new CI, real staging provider tests, frontend acceptance, capacity/failover and human release approval remain. Production NO-GO. See docs/PHASE_1_FINAL_REPORT.md for details.

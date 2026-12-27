@@ -60,6 +60,7 @@ model User {
   messages        Message[]
   media           Media[]
   activities      ActivityMember[]
+  memories        Memory[]
   reports         Report[] @relation("reporter")
   reported        Report[] @relation("reported")
   createdAt       DateTime @default(now())
@@ -227,10 +228,12 @@ model Notification {
   userId String @db.Uuid
   kind String
   payload Json
+  dedupeKey String? @unique
   createdAt DateTime @default(now())
   readAt DateTime?
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, createdAt])
+  @@index([userId,readAt])
 }
 model Conversation {
   id String @id @default(uuid()) @db.Uuid
@@ -284,12 +287,15 @@ model Activity {
   title String
   status String @default("PENDING")
   scheduledAt DateTime?
+  revision Int @default(1)
+  completedAt DateTime?
   expiresAt DateTime
   place String?
   createdAt DateTime @default(now())
   members ActivityMember[]
   polls Poll[]
   tasks ActivityTask[]
+  memories Memory[]
   @@index([status,expiresAt])
   @@index([pairKey,createdAt])
   @@index([sourceDuoId,status])
@@ -311,8 +317,10 @@ model Poll {
   activityId String @db.Uuid
   question String
   options String[]
+  closedAt DateTime?
   activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   votes PollVote[]
+  @@index([activityId])
 }
 model PollVote {
   pollId String @db.Uuid
@@ -328,6 +336,20 @@ model ActivityTask {
   title String
   completedAt DateTime?
   activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  @@index([activityId])
+  @@index([assigneeId])
+}
+model Memory {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  activityId String @db.Uuid
+  note String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  activity Activity @relation(fields:[activityId], references:[id], onDelete:Cascade)
+  @@unique([userId,activityId])
+  @@index([userId,createdAt])
 }
 model Report {
   id String @id @default(uuid()) @db.Uuid
@@ -350,6 +372,7 @@ model AuditEvent {
   action String
   targetId String @db.Uuid
   createdAt DateTime @default(now())
+  @@index([createdAt,id])
 }
 model Job {
   id String @id @default(uuid()) @db.Uuid
@@ -360,7 +383,9 @@ model Job {
   attempts Int @default(0)
   lockedUntil DateTime?
   dedupeKey String? @unique
+  updatedAt DateTime @default(now()) @updatedAt
   @@index([state,runAt])
+  @@index([state,updatedAt])
 }
 
 model Media {
@@ -374,6 +399,7 @@ model Media {
   owner User @relation(fields:[ownerId],references:[id],onDelete:Restrict)
   message Message?
   @@index([ownerId])
+  @@index([purpose,createdAt])
 }
 
 model Device {
