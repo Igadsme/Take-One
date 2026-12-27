@@ -19,7 +19,9 @@
     "db:deploy": "prisma migrate deploy",
     "test:m2": "node scripts/require-test-db.cjs && jest --runInBand test/m2.integration.spec.ts test/m2.security.spec.ts",
     "test:m3": "node scripts/require-test-db.cjs && jest --runInBand test/m3.integration.spec.ts test/m3.location.spec.ts",
-    "test:m4": "node scripts/require-test-db.cjs && jest --runInBand test/m4.integration.spec.ts test/m4.cursor.spec.ts"
+    "test:m4": "node scripts/require-test-db.cjs && jest --runInBand test/m4.integration.spec.ts test/m4.cursor.spec.ts",
+    "test:m5": "node scripts/require-test-db.cjs && jest --runInBand test/m5.integration.spec.ts",
+    "test:m6": "node scripts/require-test-db.cjs && jest --runInBand test/m6.integration.spec.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1197.0",

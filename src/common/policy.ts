@@ -44,6 +44,7 @@ export async function duoMember(db: DB, userId: string, duoId: string, active = 
 export type DuoEndReason='DECLINED'|'CANCELLED'|'EXPIRED'|'DISSOLVED'|'UNAVAILABLE';
 export async function invalidatePendingDuos(tx: DB, ids: string[]) {
   if (!ids.length) return;
+  await tx.activity.updateMany({where:{mode:'EMERGENCY_TWO_MAN',status:'PENDING',OR:[{sourceDuoId:{in:ids}},{targetDuoId:{in:ids}}]},data:{status:'CANCELLED'}});
   await tx.matchProposal.updateMany({where:{OR:[{duoAId:{in:ids}},{duoBId:{in:ids}}],status:{in:['PENDING','VOTING']}},data:{status:'INVALIDATED',finalizedAt:new Date()}});
 }
 export async function invalidateDuos(tx: DB, ids: string[], reason:DuoEndReason='UNAVAILABLE') {
@@ -53,6 +54,7 @@ export async function invalidateDuos(tx: DB, ids: string[], reason:DuoEndReason=
   await tx.user.updateMany({where:{activeDuoId:{in:ids}},data:{activeDuoId:null}});
   await tx.duoMember.updateMany({where:{duoId:{in:ids}},data:CLEAR_AVAILABILITY});
   await invalidatePendingDuos(tx,ids);
+  await tx.activity.updateMany({where:{mode:'EMERGENCY_TWO_MAN',status:'ACTIVE',OR:[{sourceDuoId:{in:ids}},{targetDuoId:{in:ids}}]},data:{status:'CANCELLED'}});
   await tx.match.updateMany({where:{endedAt:null,proposal:{OR:[{duoAId:{in:ids}},{duoBId:{in:ids}}]}},data:{endedAt:now}});
 }
 export async function notify(db: DB, userId: string, kind: string, payload: Prisma.InputJsonValue) {

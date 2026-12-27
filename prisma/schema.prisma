@@ -241,11 +241,14 @@ model Conversation {
   createdAt DateTime @default(now())
   members ConversationMember[]
   messages Message[]
+  lastSequence Int @default(0)
 }
 model ConversationMember {
   conversationId String @db.Uuid
   userId String @db.Uuid
   readAt DateTime?
+  readSequence Int @default(0)
+  deliveredSequence Int @default(0)
   archivedAt DateTime?
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -257,6 +260,8 @@ model Message {
   conversationId String @db.Uuid
   senderId String @db.Uuid
   clientId String
+  sequence Int
+  deletedSequence Int?
   text String
   createdAt DateTime @default(now())
   deletedAt DateTime?
@@ -265,12 +270,17 @@ model Message {
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   sender User @relation(fields: [senderId], references: [id], onDelete: Restrict)
   @@unique([conversationId,senderId,clientId])
+  @@unique([conversationId,sequence])
+  @@index([conversationId,deletedSequence])
   @@index([conversationId,createdAt,id])
 }
 model Activity {
   id String @id @default(uuid()) @db.Uuid
   ownerId String @db.Uuid
   mode String
+  sourceDuoId String? @db.Uuid
+  targetDuoId String? @db.Uuid
+  pairKey String?
   title String
   status String @default("PENDING")
   scheduledAt DateTime?
@@ -281,10 +291,14 @@ model Activity {
   polls Poll[]
   tasks ActivityTask[]
   @@index([status,expiresAt])
+  @@index([pairKey,createdAt])
+  @@index([sourceDuoId,status])
+  @@index([targetDuoId,status])
 }
 model ActivityMember {
   activityId String @db.Uuid
   userId String @db.Uuid
+  role String @default("PARTICIPANT")
   response String @default("PENDING")
   feedback String?
   activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)

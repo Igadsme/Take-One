@@ -1,9 +1,10 @@
-import {Body,Controller,Get,Header,Param,ParseUUIDPipe,Patch,Post,Req,UseGuards} from '@nestjs/common';
+import {Body,Controller,Get,Header,Param,ParseUUIDPipe,Patch,Post,Query,Req,UseGuards} from '@nestjs/common';
 import {ArrayMinSize,ArrayMaxSize,IsArray,IsBoolean,IsIn,IsISO8601,IsInt,IsOptional,IsString,IsUUID,MaxLength,MinLength,Min} from 'class-validator';
 import {AuthGuard} from '../auth/auth.guard';
 import {ActivityService,Mode,MODES} from './activity.service';
 type R={user:{userId:string}};
 class CreateDto{@IsIn(MODES)mode!:Mode;@IsString()@MinLength(1)@MaxLength(120)title!:string;@IsArray()@ArrayMinSize(1)@ArrayMaxSize(7)@IsUUID('all',{each:true})invitees!:string[];@IsOptional()@IsISO8601()scheduledAt?:string;@IsOptional()@IsString()@MaxLength(200)place?:string;}
+class EmergencyDto{@IsUUID()sourceDuoId!:string;@IsUUID()targetDuoId!:string;}
 class ResponseDto{@IsBoolean()accept!:boolean;}
 class StatusDto{@IsIn(['CANCELLED','COMPLETED'])status!:'CANCELLED'|'COMPLETED';}
 class ScheduleDto{@IsISO8601()scheduledAt!:string;@IsOptional()@IsString()@MaxLength(200)place?:string;}
@@ -16,6 +17,8 @@ class FeedbackDto{@IsString()@MaxLength(1000)feedback!:string;}
 export class ActivityController{
  constructor(private readonly service:ActivityService){}
  @Post('activities')create(@Req()r:R,@Body()d:CreateDto){return this.service.create(r.user.userId,d.mode,d.title,d.invitees,d.scheduledAt?new Date(d.scheduledAt):undefined,d.place);}
+ @Get('duos/:id/emergency-discovery')emergencyDiscovery(@Req()r:R,@Param('id',ParseUUIDPipe)id:string,@Query('after')after?:string){return this.service.emergencyDiscovery(r.user.userId,id,after);}
+ @Post('activities/emergency')emergency(@Req()r:R,@Body()d:EmergencyDto){return this.service.emergency(r.user.userId,d.sourceDuoId,d.targetDuoId);}
  @Get('activities')list(@Req()r:R){return this.service.list(r.user.userId);}
  @Get('activities/:id/calendar')@Header('Content-Type','text/calendar; charset=utf-8')calendar(@Req()r:R,@Param('id',ParseUUIDPipe)id:string){return this.service.calendar(r.user.userId,id);}
  @Get('activities/:id')detail(@Req()r:R,@Param('id',ParseUUIDPipe)id:string){return this.service.detail(r.user.userId,id);}

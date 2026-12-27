@@ -4,7 +4,8 @@ import {getSignedUrl} from '@aws-sdk/s3-request-presigner';
 import {randomUUID} from 'node:crypto';
 import sharp from 'sharp';
 import {PrismaService} from '../prisma.service';
-import {atomic,DB,visible} from '../common/policy';
+import {atomic,visible} from '../common/policy';
+import {deleteMedia} from './media-cleanup';
 import {ChatService} from '../communication/chat.service';
 export function imageType(b:Buffer):string|null{
  if(b.length>=8&&b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return 'image/png';
@@ -25,14 +26,7 @@ export async function sanitizeImage(file:{buffer:Buffer;size:number}|undefined){
   return output;
  }catch{throw new BadRequestException('Invalid or unsupported image');}
 }
-/** Unlink stored media and enqueue deletion in the same DB transaction. */
-export async function deleteMedia(tx:DB,id:string){
- const media=await tx.media.findUnique({where:{id}});if(!media)return;
- await tx.userProfile.updateMany({where:{photoKey:media.key},data:{photoKey:null}});
- await tx.message.updateMany({where:{mediaId:id},data:{mediaId:null}});
- await tx.job.upsert({where:{dedupeKey:'media-delete:'+id},create:{kind:'DELETE_MEDIA',runAt:new Date(),payload:{key:media.key},dedupeKey:'media-delete:'+id},update:{}});
- await tx.media.delete({where:{id}});
-}
+export {deleteMedia} from './media-cleanup';
 @Injectable()
 export class MediaService{
  constructor(private readonly db:PrismaService,private readonly chat:ChatService){}

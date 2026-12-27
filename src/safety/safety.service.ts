@@ -140,8 +140,8 @@ export class SafetyService {
      const message=await tx.message.findUnique({where:{id:report.subjectId}});
      if(message&&message.senderId===report.targetId){if(message.mediaId)await deleteMedia(tx,message.mediaId);await tx.message.update({where:{id:message.id},data:{text:'',deletedAt:new Date(),mediaId:null}});}
     }else{
-     const media=await tx.media.findUnique({where:{id:report.subjectId}});
-     if(media?.ownerId===report.targetId)await deleteMedia(tx,media.id);
+     const media=await tx.media.findUnique({where:{id:report.subjectId},include:{message:true}});
+     if(media?.ownerId===report.targetId){await deleteMedia(tx,media.id);if(media.message&&!media.message.deletedAt)await tx.message.update({where:{id:media.message.id},data:{deletedAt:new Date(),text:'',mediaId:null}});}
     }
    }else if(action!=='DISMISS')throw new BadRequestException('Invalid resolution');
    await tx.report.update({where:{id},data:{status:'RESOLVED',resolution:action,resolvedAt:new Date()}});
